@@ -98,13 +98,73 @@ const StageEditor::ItemDefinition kItems[] = {
     {31, "Prism Save Flag", StageEditor::Category::System, "Resources/System/PrismSaveFlag", "prism_save_flag_inactive.obj", {1,1,1,1}, {0.35f,1.2f,0.35f}, {}, {}, {2.5f,0.833f,2.5f}},
 };
 
-constexpr const char* kReleaseStagePaths[] = {
-    "Resources/Stages/SaveStage.json",
-    "Resources/Stages/Stage2.json"
+using Course = ClearPresentationController::Course;
+struct ReleaseStageData {
+    const char* path;
+    const char* label;
+    const char* guideTitle;
+    const wchar_t* recordFile;
+    Course course;
+    bool unlocksStageTwo;
 };
-constexpr const char* kReleaseStageLabels[] = {
-    "STAGE 1",
-    "STAGE 2"
+// 配置・初期位置は各ステージのJSON、画面間で共有する値はこの一覧で管理する。
+constexpr ReleaseStageData kReleaseStages[] = {
+    {"Resources/Stages/SaveStage.json", "STAGE 1", "STAGE 1 GIMMICKS", L"stage1.txt", Course::Stage1, true},
+    {"Resources/Stages/Stage2.json", "STAGE 2", "STAGE 2 GIMMICKS", L"stage2.txt", Course::Stage2, false},
+};
+const ReleaseStageData& GetReleaseStage(int index) {
+    return kReleaseStages[std::clamp(index, 0, static_cast<int>(std::size(kReleaseStages)) - 1)];
+}
+
+struct GuideTransform {
+    Vector3 offset;
+    Vector3 rotation;
+    Vector3 scale;
+};
+struct GuideEntryData {
+    int itemId;
+    int category;
+    const char* labelStem;
+    const char* directory;
+    const char* file;
+    float previewScale;
+    float thumbnailScale;
+    std::optional<GuideTransform> previewOverride = {};
+    std::optional<GuideTransform> thumbnailOverride = {};
+};
+constexpr GuideEntryData kGuideEntries[] = {
+    {28, 0, "stage1_falling_floor", "Resources/Block/FallingRuin", "falling_ruin_idle.obj", 2.05f, 0.86f},
+    {29, 1, "stage1_spring_pad", "Resources/Gimmick/PrismSpringPad", "prism_spring_pad_idle.obj", 2.00f, 0.86f},
+    {20, 2, "stage2_key", "Resources/Gimmick/PrismKey", "prism_key.obj", 2.15f, 0.92f},
+    {9, 3, "stage2_locked_door", "Resources/Gimmick/PrismLockedDoor", "prism_locked_door.obj", 1.32f, 0.56f},
+    {22, 4, "stage2_crash_cube", "Resources/Enemy/CrashCube", "crash_cube.obj", 1.80f, 0.76f},
+    {23, 4, "stage2_glider", "Resources/Enemy/PrismGlider", "prism_glider.obj", 1.85f, 0.78f},
+    {31, 5, "stage1_save_flag", "Resources/System/PrismSaveFlag", "prism_save_flag_inactive.obj", 1.35f, 0.58f},
+    {17, 5, "stage1_goal", "Resources/Goal/PrismBeacon", "prism_beacon.obj", 1.18f, 0.48f,
+        GuideTransform{{0, -0.66f, 0}, {0, -0.20f, 0}, {1.85f, 1.85f, 1.30f}},
+        GuideTransform{{0, -0.69f * 0.37f, 0}, {0, -0.14f, 0}, {0.69f, 0.69f, 0.69f * 0.72f}}},
+};
+constexpr size_t kGuideEntryCount = std::size(kGuideEntries);
+
+using Flow = StageEditor::GameFlowState;
+struct ScreenParticleCue {
+    Flow screen;
+    const char* asset;
+    Vector3 offset;
+    Vector4 color;
+    int count;
+    float speed, scale, upwardBias, life, interval;
+    size_t burstLimit; // 0: repeat while on this screen
+    float horizontalStep;
+    size_t horizontalCycle;
+};
+constexpr ScreenParticleCue kScreenParticleCues[] = {
+    {Flow::Title, "title_glint.obj", {3.0f, -2.0f, 21.0f}, {0.30f, 0.78f, 1.0f, 1.0f},
+        3, 0.65f, 0.075f, 0.85f, 1.20f, 0.80f, 0, 0.45f, 4},
+    {Flow::Clear, "clear_confetti.obj", {4.1f, -1.6f, 21.0f}, {1.0f, 0.69f, 0.18f, 1.0f},
+        10, 2.0f, 0.11f, 1.65f, 1.15f, 0.24f, 4, 0.0f, 1},
+    {Flow::GameOver, "defeat_shard.obj", {3.6f, 0.8f, 21.0f}, {0.88f, 0.23f, 0.28f, 1.0f},
+        9, 1.4f, 0.10f, -0.25f, 1.05f, 0.18f, 2, 0.0f, 1},
 };
 constexpr float kStageUnlockDuration = 1.35f;
 
@@ -113,15 +173,15 @@ struct CourseRecordResult {
     bool improved = false;
 };
 
-CourseRecordResult RecordCourseTime(int stageNumber, uint64_t elapsedCentiseconds) {
-    if (stageNumber != 1 && stageNumber != 2) return {};
+CourseRecordResult RecordCourseTime(const wchar_t* recordFile, uint64_t elapsedCentiseconds) {
+    if (!recordFile) return {};
     try {
         namespace fs = std::filesystem;
         wchar_t localAppData[32768]{};
         const DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", localAppData, 32768);
         if (length == 0 || length >= 32768) return {};
         const auto directory = fs::path(localAppData) / L"PrismPassage" / L"Records";
-        const auto path = directory / (stageNumber == 1 ? L"stage1.txt" : L"stage2.txt");
+        const auto path = directory / recordFile;
         const uint64_t time = (std::min)(elapsedCentiseconds, uint64_t{599999});
         CourseRecordResult result;
         {
@@ -314,21 +374,13 @@ void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture
     stagePreviewObject_ = createStageSelectObject(
         "Resources/UI/StagePreview", "stage_preview.obj");
     clearPresentation_.Initialize(object3dCommon_, environmentTexture_);
-    constexpr const char* guideTextFiles[] = {
-        "stage1_falling_floor_name.obj", "stage1_spring_pad_name.obj",
-        "stage2_key_name.obj", "stage2_locked_door_name.obj",
-        "stage2_crash_cube_name.obj", "stage2_glider_name.obj",
-        "stage1_save_flag_name.obj", "stage1_goal_name.obj",
-        "stage1_falling_floor_detail.obj", "stage1_spring_pad_detail.obj",
-        "stage2_key_detail.obj", "stage2_locked_door_detail.obj",
-        "stage2_crash_cube_detail.obj", "stage2_glider_detail.obj",
-        "stage1_save_flag_detail.obj", "stage1_goal_detail.obj"
-    };
-    for (const char* fileName : guideTextFiles) {
-        gimmickGuideTextObjects_.push_back(createStageSelectObject(
-            "Resources/UI/GimmickGuide", fileName));
-        const auto* model = gimmickGuideTextObjects_.back()->GetModel();
-        gimmickGuideTextZRanges_.push_back(model ? model->GetLocalZRange() : Vector2{});
+    for (const char* suffix : {"_name.obj", "_detail.obj"}) {
+        for (const auto& entry : kGuideEntries) {
+            const std::string file = std::string(entry.labelStem) + suffix;
+            gimmickGuideTextObjects_.push_back(createStageSelectObject("Resources/UI/GimmickGuide", file.c_str()));
+            const auto* model = gimmickGuideTextObjects_.back()->GetModel();
+            gimmickGuideTextZRanges_.push_back(model ? model->GetLocalZRange() : Vector2{});
+        }
     }
     for (size_t i = 0; i < (kGuideDetailOutlineSlot + 1) * kGuideOutlineDirections; ++i) {
         auto outline = std::make_unique<Object3d>();
@@ -347,26 +399,15 @@ void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture
         const auto* model = gimmickGuideCategoryObjects_.back()->GetModel();
         gimmickGuideCategoryZRanges_.push_back(model ? model->GetLocalZRange() : Vector2{});
     }
-    struct GuideModelFile { const char* directory; const char* file; };
-    constexpr GuideModelFile guideModelFiles[] = {
-        {"Resources/Block/FallingRuin", "falling_ruin_idle.obj"},
-        {"Resources/Gimmick/PrismSpringPad", "prism_spring_pad_idle.obj"},
-        {"Resources/Gimmick/PrismKey", "prism_key.obj"},
-        {"Resources/Gimmick/PrismLockedDoor", "prism_locked_door.obj"},
-        {"Resources/Enemy/CrashCube", "crash_cube.obj"},
-        {"Resources/Enemy/PrismGlider", "prism_glider.obj"},
-        {"Resources/System/PrismSaveFlag", "prism_save_flag_inactive.obj"},
-        {"Resources/Goal/PrismBeacon", "prism_beacon.obj"},
-    };
-    for (const GuideModelFile& model : guideModelFiles) {
+    for (const auto& model : kGuideEntries) {
         auto guideObject = createStageSelectObject(model.directory, model.file);
-        guideObject->SetEnableLighting(true);
-        guideObject->SetEnvironmentCoefficient(environmentCoefficient_);
+        guideObject->SetEnableLighting(!model.previewOverride);
+        guideObject->SetEnvironmentCoefficient(model.previewOverride ? 0.0f : environmentCoefficient_);
         gimmickGuideIconObjects_.push_back(std::move(guideObject));
 
         auto thumbnailObject = createStageSelectObject(model.directory, model.file);
-        thumbnailObject->SetEnableLighting(true);
-        thumbnailObject->SetEnvironmentCoefficient(environmentCoefficient_);
+        thumbnailObject->SetEnableLighting(!model.thumbnailOverride);
+        thumbnailObject->SetEnvironmentCoefficient(model.thumbnailOverride ? 0.0f : environmentCoefficient_);
         gimmickGuideThumbnailObjects_.push_back(std::move(thumbnailObject));
     }
     constexpr const char* countdownModelFiles[] = {
@@ -937,21 +978,13 @@ void StageEditor::Update(Input* input) {
     }
 
     if (mode_ == Mode::GamePlay && gameFlowState_ == GameFlowState::GimmickGuide &&
-        gimmickGuideIconObjects_.size() >= 8 && gimmickGuideThumbnailObjects_.size() >= 8 &&
-        gimmickGuideTextObjects_.size() >= 16 && gimmickGuideCategoryObjects_.size() >= 6) {
+        gimmickGuideIconObjects_.size() == kGuideEntryCount && gimmickGuideThumbnailObjects_.size() == kGuideEntryCount &&
+        gimmickGuideTextObjects_.size() == 2 * kGuideEntryCount && gimmickGuideCategoryObjects_.size() >= 6) {
         Camera* camera = object3dCommon_ ? object3dCommon_->GetDefaultCamera() : nullptr;
         if (camera) {
             const Vector3& cameraPosition = camera->GetTranslate();
             // 全ステージ共通の実装ギミック図鑑。カテゴリ順に並べる。
             // 足場 / 移動 / アイテム / 仕掛け / 敵2種 / 進行2種
-            constexpr int guideItemIds[] = {28, 29, 20, 9, 22, 23, 31, 17};
-            // 縦長・横長の差を吸収し、ガイド上で同程度の存在感に揃える。
-            constexpr float mainPreviewScales[] = {
-                2.05f, 2.00f, 2.15f, 1.32f, 1.80f, 1.85f, 1.35f, 1.18f
-            };
-            constexpr float thumbnailScales[] = {
-                0.86f, 0.86f, 0.92f, 0.56f, 0.76f, 0.78f, 0.58f, 0.48f
-            };
             const std::vector<int> visibleCategories = GetVisibleGimmickGuideCategories();
             if (std::find(visibleCategories.begin(), visibleCategories.end(),
                     selectedGimmickGuideCategory_) == visibleCategories.end()) {
@@ -988,7 +1021,7 @@ void StageEditor::Update(Input* input) {
 
             const auto makeDisplayPlacement = [&](size_t index) {
                 Placement displayPlacement{};
-                displayPlacement.itemId = guideItemIds[index];
+                displayPlacement.itemId = kGuideEntries[index].itemId;
                 if (const ItemDefinition* definition = FindItem(displayPlacement.itemId)) {
                     displayPlacement.scale = definition->defaultScale;
                 }
@@ -1005,23 +1038,27 @@ void StageEditor::Update(Input* input) {
 
             // 選択中のモデルを左側へ大きく表示する。回転は実際のステージ配置を維持する。
             const Placement selectedPlacement = makeDisplayPlacement(selectedIndex);
+            const auto applyGuideTransform = [&](Object3d& object, const Placement& placement,
+                Vector3 base, float multiplier, float pulse, const std::optional<GuideTransform>& custom) {
+                if (custom) {
+                    object.SetPosition({base.x + custom->offset.x * pulse,
+                        base.y + custom->offset.y * pulse, base.z + custom->offset.z * pulse});
+                    object.SetRotation(custom->rotation);
+                    object.SetScale({custom->scale.x * pulse, custom->scale.y * pulse, custom->scale.z * pulse});
+                } else {
+                    object.SetPosition(GetPlacementModelPosition(placement, base));
+                    object.SetRotation(GetPlacementModelRotation(placement));
+                    const Vector3 scale = GetPlacementModelScale(placement);
+                    const float factor = multiplier * pulse;
+                    object.SetScale({scale.x * factor, scale.y * factor, scale.z * factor});
+                }
+            };
             auto& preview = gimmickGuideIconObjects_[selectedIndex];
             const Vector3 previewBase{cameraPosition.x - 3.55f,
                 cameraPosition.y + 0.58f, cameraPosition.z + 20.65f};
-            preview->SetPosition(GetPlacementModelPosition(selectedPlacement, previewBase));
-            preview->SetRotation(GetPlacementModelRotation(selectedPlacement));
-            const Vector3 previewScale = GetPlacementModelScale(selectedPlacement);
-            const float previewMultiplier = mainPreviewScales[selectedIndex];
-            preview->SetScale({previewScale.x * previewMultiplier,
-                previewScale.y * previewMultiplier, previewScale.z * previewMultiplier});
-            if (selectedPlacement.itemId == 17) {
-                // 扉と上部の結晶を構図の中央に収め、正面から少しだけ奥行きを見せる。
-                preview->SetPosition({previewBase.x, previewBase.y - 0.66f, previewBase.z});
-                preview->SetRotation({0.0f, -0.20f, 0.0f});
-                preview->SetScale({1.85f, 1.85f, 1.30f});
-                preview->SetEnableLighting(false);
-                preview->SetEnvironmentCoefficient(0.0f);
-            }
+            const auto& previewEntry = kGuideEntries[selectedIndex];
+            applyGuideTransform(*preview, selectedPlacement, previewBase,
+                previewEntry.previewScale, 1.0f, previewEntry.previewOverride);
             const ItemDefinition* selectedDefinition = FindItem(selectedPlacement.itemId);
             preview->SetColor(selectedDefinition ? selectedDefinition->color : Vector4{1, 1, 1, 1});
             preview->Update();
@@ -1035,8 +1072,8 @@ void StageEditor::Update(Input* input) {
             name->Update();
             UpdateGimmickGuideTextOutline(kGuideNameOutlineSlot, *name, 0.040f);
 
-            auto& detail = gimmickGuideTextObjects_[8 + selectedIndex];
-            PlaceGuideLabel(*detail, gimmickGuideTextZRanges_[8 + selectedIndex],
+            auto& detail = gimmickGuideTextObjects_[kGuideEntryCount + selectedIndex];
+            PlaceGuideLabel(*detail, gimmickGuideTextZRanges_[kGuideEntryCount + selectedIndex],
                 {cameraPosition.x + 2.25f, cameraPosition.y - 0.32f, cameraPosition.z + 21.25f},
                 0.57f, 1.38f * 2.65f, 1.38f);
             detail->SetColor({0.96f, 0.99f, 1.0f, 1.0f});
@@ -1053,24 +1090,11 @@ void StageEditor::Update(Input* input) {
                     static_cast<float>(itemCount - 1) * 0.5f) * 2.35f;
                 const Vector3 thumbnailBase{cameraPosition.x + thumbnailX,
                     cameraPosition.y - 2.48f, cameraPosition.z + 20.75f};
-                thumbnail->SetPosition(GetPlacementModelPosition(placement, thumbnailBase));
-                thumbnail->SetRotation(GetPlacementModelRotation(placement));
-                const Vector3 baseScale = GetPlacementModelScale(placement);
                 const bool selectedThumbnail = static_cast<int>(index) == selectedGimmickGuideEntry_;
                 const float selectedPulse = selectedThumbnail
                     ? 1.10f + std::sin(gimmickGuidePulseTimer_ * 4.0f) * 0.05f : 0.86f;
-                const float multiplier = thumbnailScales[index] * selectedPulse;
-                thumbnail->SetScale({baseScale.x * multiplier, baseScale.y * multiplier,
-                    baseScale.z * multiplier});
-                if (placement.itemId == 17) {
-                    const float goalScale = 0.69f * selectedPulse;
-                    thumbnail->SetPosition({thumbnailBase.x,
-                        thumbnailBase.y - goalScale * 0.37f, thumbnailBase.z});
-                    thumbnail->SetRotation({0.0f, -0.14f, 0.0f});
-                    thumbnail->SetScale({goalScale, goalScale, goalScale * 0.72f});
-                    thumbnail->SetEnableLighting(false);
-                    thumbnail->SetEnvironmentCoefficient(0.0f);
-                }
+                applyGuideTransform(*thumbnail, placement, thumbnailBase,
+                    kGuideEntries[index].thumbnailScale, selectedPulse, kGuideEntries[index].thumbnailOverride);
                 const ItemDefinition* definition = FindItem(placement.itemId);
                 Vector4 color = definition ? definition->color : Vector4{1, 1, 1, 1};
                 if (!selectedThumbnail) {
@@ -1289,39 +1313,27 @@ void StageEditor::EmitCountdownImpactParticles(int count) {
 // 注意事項: ゲーム状態がタイトルから切り替わっても、寿命までは更新して自然に消す。
 void StageEditor::UpdateScreenParticles(float deltaTime) {
     const auto screen = mode_ == Mode::GamePlay ? gameFlowState_ : GameFlowState::Playing;
+    const auto cue = std::find_if(std::begin(kScreenParticleCues), std::end(kScreenParticleCues),
+        [screen](const ScreenParticleCue& entry) { return entry.screen == screen; });
+    const bool hasCue = cue != std::end(kScreenParticleCues);
     if (screen != particleScreen_) {
-        if (screen == GameFlowState::Title || screen == GameFlowState::Clear ||
-            screen == GameFlowState::GameOver) {
-            titleStartParticles_.clear();
-        }
+        if (hasCue) titleStartParticles_.clear();
         particleScreen_ = screen;
         screenParticleTimer_ = 0.0f;
         screenParticleStep_ = 0;
     }
-    if (screen != GameFlowState::Title && screen != GameFlowState::Clear &&
-        screen != GameFlowState::GameOver) return;
+    if (!hasCue || (cue->burstLimit > 0 && screenParticleStep_ >= cue->burstLimit)) return;
     const Camera* camera = object3dCommon_ ? object3dCommon_->GetDefaultCamera() : nullptr;
     if (!camera) return;
     screenParticleTimer_ -= deltaTime;
     if (screenParticleTimer_ > 0.0f) return;
     const Vector3 eye = camera->GetTranslate();
     const float side = screenParticleStep_ % 2 == 0 ? -1.0f : 1.0f;
-    if (screen == GameFlowState::Title) {
-        const float x = 3.0f + 0.45f * static_cast<float>(screenParticleStep_ % 4);
-        EmitParticleBurst("title_glint.obj", {eye.x + side * x, eye.y - 2.0f, eye.z + 21.0f},
-            {0.30f, 0.78f, 1.0f, 1.0f}, 3, 0.65f, 0.075f, 0.85f, 1.2f);
-        screenParticleTimer_ = 0.8f;
-    } else if (screen == GameFlowState::Clear && screenParticleStep_ < 4) {
-        EmitParticleBurst("clear_confetti.obj", {eye.x + side * 4.1f, eye.y - 1.6f, eye.z + 21.0f},
-            {1.0f, 0.69f, 0.18f, 1.0f}, 10, 2.0f, 0.11f, 1.65f, 1.15f);
-        screenParticleTimer_ = 0.24f;
-    } else if (screen == GameFlowState::GameOver && screenParticleStep_ < 2) {
-        EmitParticleBurst("defeat_shard.obj", {eye.x + side * 3.6f, eye.y + 0.8f, eye.z + 21.0f},
-            {0.88f, 0.23f, 0.28f, 1.0f}, 9, 1.4f, 0.10f, -0.25f, 1.05f);
-        screenParticleTimer_ = 0.18f;
-    } else {
-        return;
-    }
+    const float x = cue->offset.x + cue->horizontalStep *
+        static_cast<float>(screenParticleStep_ % cue->horizontalCycle);
+    EmitParticleBurst(cue->asset, {eye.x + side * x, eye.y + cue->offset.y, eye.z + cue->offset.z},
+        cue->color, cue->count, cue->speed, cue->scale, cue->upwardBias, cue->life);
+    screenParticleTimer_ = cue->interval;
     ++screenParticleStep_;
 }
 
@@ -1750,8 +1762,8 @@ void StageEditor::Draw3D() {
         if (pauseBackToSelectObject_) pauseBackToSelectObject_->Draw();
     }
     if (mode_ == Mode::GamePlay && gameFlowState_ == GameFlowState::GimmickGuide &&
-        gimmickGuideIconObjects_.size() >= 8 && gimmickGuideThumbnailObjects_.size() >= 8 &&
-        gimmickGuideTextObjects_.size() >= 16 && gimmickGuideCategoryObjects_.size() >= 6) {
+        gimmickGuideIconObjects_.size() == kGuideEntryCount && gimmickGuideThumbnailObjects_.size() == kGuideEntryCount &&
+        gimmickGuideTextObjects_.size() == 2 * kGuideEntryCount && gimmickGuideCategoryObjects_.size() >= 6) {
         const std::vector<int> visibleCategories = GetVisibleGimmickGuideCategories();
         const std::vector<int> categoryEntries =
             GetGimmickGuideEntriesForCategory(selectedGimmickGuideCategory_);
@@ -1774,8 +1786,8 @@ void StageEditor::Draw3D() {
         if (gimmickGuideTextObjects_[selectedIndex]) {
             DrawGimmickGuideText(kGuideNameOutlineSlot, *gimmickGuideTextObjects_[selectedIndex]);
         }
-        if (gimmickGuideTextObjects_[8 + selectedIndex]) {
-            DrawGimmickGuideText(kGuideDetailOutlineSlot, *gimmickGuideTextObjects_[8 + selectedIndex]);
+        if (gimmickGuideTextObjects_[kGuideEntryCount + selectedIndex]) {
+            DrawGimmickGuideText(kGuideDetailOutlineSlot, *gimmickGuideTextObjects_[kGuideEntryCount + selectedIndex]);
         }
         for (int slot = 0; slot < itemCount; ++slot) {
             const size_t index = static_cast<size_t>(categoryEntries[slot]);
@@ -2053,7 +2065,7 @@ void StageEditor::DrawGameView(float x,float y,float width,float height) {
         };
         centeredText("GIMMICK GUIDE", x + width * 0.5f, y + 58.0f,
             IM_COL32(218, 245, 255, 255));
-        centeredText(selectedReleaseStage_ == 1 ? "STAGE 2 GIMMICKS" : "STAGE 1 GIMMICKS",
+        centeredText(GetReleaseStage(selectedReleaseStage_).guideTitle,
             x + width * 0.5f, y + 86.0f, IM_COL32(82, 221, 245, 235));
 
         // 「カテゴリ」「選択中のモデルと説明」「カテゴリ内の種類」を視線で追えるように
@@ -2874,14 +2886,14 @@ void StageEditor::UpdateGameFlow(Input* input) {
             input->TriggerKey(DIK_SPACE) ||
             input->TriggerGamepadButton(XINPUT_GAMEPAD_A);
         if (pauseAccept && selectedPauseOption_ == 0) {
-            const int stageIndex = std::clamp(selectedReleaseStage_, 0, 1);
-            if (LoadStage(kReleaseStagePaths[stageIndex])) {
+            const auto& stage = GetReleaseStage(selectedReleaseStage_);
+            if (LoadStage(stage.path)) {
                 gameFlowState_ = GameFlowState::Countdown;
                 startCountdownTimer_ = 0.0f;
                 countdownImpactBeat_ = -1;
                 countdownImpactEmitted_ = false;
                 suppressStartJumpUntilReleased_ = true;
-                status_ = std::string("Restarted: ") + kReleaseStageLabels[stageIndex];
+                status_ = std::string("Restarted: ") + stage.label;
             } else {
                 gameFlowState_ = GameFlowState::Pause;
                 ShowRuntimeMessage("STAGE LOAD FAILED", 1.5f);
@@ -2954,8 +2966,8 @@ void StageEditor::UpdateGameFlow(Input* input) {
             input->TriggerKey(DIK_SPACE) ||
             input->TriggerGamepadButton(XINPUT_GAMEPAD_A);
         if (selectAccept) {
-            const int stageIndex = std::clamp(selectedReleaseStage_, 0, 1);
-            if (LoadStage(kReleaseStagePaths[stageIndex])) {
+            const auto& stage = GetReleaseStage(selectedReleaseStage_);
+            if (LoadStage(stage.path)) {
                 // ロード後に登場ギミックを確認し、決定後に従来の遷移へ進む。
                 gameFlowState_ = GameFlowState::GimmickGuide;
                 gimmickGuideFromPlaying_ = false;
@@ -2965,7 +2977,7 @@ void StageEditor::UpdateGameFlow(Input* input) {
                 gimmickGuidePulseTimer_ = 0.0f;
                 suppressStartJumpUntilReleased_ = true;
                 status_ = std::string("Release stage selected: ") +
-                    kReleaseStageLabels[stageIndex];
+                    stage.label;
             } else {
                 ShowRuntimeMessage("STAGE LOAD FAILED", 1.5f);
             }
@@ -3408,7 +3420,7 @@ bool StageEditor::LoadSavedProgress() {
         const std::string savedStage = root.value("stage_file", std::string{});
         if (savedStage.empty() || !std::filesystem::exists(savedStage)) return false;
         if (!stageTwoUnlocked_ && std::filesystem::path(savedStage).filename() ==
-            std::filesystem::path(kReleaseStagePaths[1]).filename()) return false;
+            std::filesystem::path(kReleaseStages[1].path).filename()) return false;
         if (std::filesystem::path(currentFile_).lexically_normal() !=
             // 処理概要: filesystemが担当する「path」処理を実行する。
             // 注意事項: 呼び出し順序と所有データの整合性を保ちながら状態を更新する。
@@ -4291,18 +4303,19 @@ void StageEditor::UpdateGoalFireworks(float deltaTime) {
     }
     if (goalFireworkTime_ >= 2.35f) {
         const auto currentStage = std::filesystem::path(currentFile_).lexically_normal();
-        const bool stage1 = currentStage == std::filesystem::path(kReleaseStagePaths[0]).lexically_normal();
-        const bool stage2 = currentStage == std::filesystem::path(kReleaseStagePaths[1]).lexically_normal();
-        if (!stageTwoUnlocked_ && stage1) {
+        const auto stage = std::find_if(std::begin(kReleaseStages), std::end(kReleaseStages),
+            [&](const ReleaseStageData& entry) {
+                return currentStage == std::filesystem::path(entry.path).lexically_normal();
+            });
+        const bool knownStage = stage != std::end(kReleaseStages);
+        if (!stageTwoUnlocked_ && knownStage && stage->unlocksStageTwo) {
             stageTwoUnlocked_ = true;
             stageTwoUnlockTime_ = kStageUnlockDuration;
         }
         gameFlowState_ = GameFlowState::Clear;
         const uint64_t elapsed = clearPlayFrames_ * 100 / 60;
-        const auto record = RecordCourseTime(stage1 ? 1 : (stage2 ? 2 : 0), elapsed);
-        clearPresentation_.Start(elapsed, stage1
-            ? ClearPresentationController::Course::Stage1
-            : (stage2 ? ClearPresentationController::Course::Stage2 : ClearPresentationController::Course::Other),
+        const auto record = RecordCourseTime(knownStage ? stage->recordFile : nullptr, elapsed);
+        clearPresentation_.Start(elapsed, knownStage ? stage->course : Course::Other,
             record.best, record.improved);
     }
 }
@@ -4517,17 +4530,16 @@ const StageEditor::ItemDefinition* StageEditor::FindItem(int id) const {for(cons
 
 std::vector<int> StageEditor::GetVisibleGimmickGuideEntries() const {
     // 図鑑内の並び順。StageEditorの配置IDではなく、ガイド用配列のインデックスを返す。
-    constexpr int guideItemIds[] = {28, 29, 20, 9, 22, 23, 31, 17};
     std::vector<int> entries;
-    for (int entry = 0; entry < static_cast<int>(std::size(guideItemIds)); ++entry) {
-        const int itemId = guideItemIds[entry];
+    for (int entry = 0; entry < static_cast<int>(std::size(kGuideEntries)); ++entry) {
+        const int itemId = kGuideEntries[entry].itemId;
         const bool placed = std::any_of(placements_.begin(), placements_.end(),
             [itemId](const Placement& placement) { return placement.itemId == itemId; });
         if (placed) entries.push_back(entry);
     }
     // 編集途中など配置がまだない場合でも、画面を空にせず全項目を確認できるようにする。
     if (entries.empty()) {
-        for (int entry = 0; entry < static_cast<int>(std::size(guideItemIds)); ++entry) {
+        for (int entry = 0; entry < static_cast<int>(std::size(kGuideEntries)); ++entry) {
             entries.push_back(entry);
         }
     }
@@ -4535,10 +4547,9 @@ std::vector<int> StageEditor::GetVisibleGimmickGuideEntries() const {
 }
 
 std::vector<int> StageEditor::GetVisibleGimmickGuideCategories() const {
-    constexpr int entryCategories[] = {0, 1, 2, 3, 4, 4, 5, 5};
     std::vector<int> categories;
     for (const int entry : GetVisibleGimmickGuideEntries()) {
-        const int category = entryCategories[entry];
+        const int category = kGuideEntries[entry].category;
         if (std::find(categories.begin(), categories.end(), category) == categories.end()) {
             categories.push_back(category);
         }
@@ -4547,10 +4558,9 @@ std::vector<int> StageEditor::GetVisibleGimmickGuideCategories() const {
 }
 
 std::vector<int> StageEditor::GetGimmickGuideEntriesForCategory(int category) const {
-    constexpr int entryCategories[] = {0, 1, 2, 3, 4, 4, 5, 5};
     std::vector<int> entries;
     for (const int entry : GetVisibleGimmickGuideEntries()) {
-        if (entryCategories[entry] == category) entries.push_back(entry);
+        if (kGuideEntries[entry].category == category) entries.push_back(entry);
     }
     return entries;
 }
