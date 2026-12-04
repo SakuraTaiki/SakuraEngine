@@ -368,17 +368,13 @@ private:
     static constexpr float kPlayerHalfSize = 0.5f;
     // 縦のサイズは維持し、1マス幅の落下床へ隣のタイルに引っかからず降りられるようにする。
     static constexpr float kPlayerTileHalfWidth = 0.36f;
-    static constexpr float kPlayerMoveSpeed = 6.0f;
-    static constexpr float kPlayerClimbSpeed = 3.75f;
-    static constexpr float kPlayerJumpSpeed = 9.0f;
-    static constexpr float kPlayerGravity = 24.0f;
+    PlayerTuning playerTuning_{};
+    EnemyTuning enemyTuning_{};
     // ステージの床はY=0以上に配置されるため、床より十分下に落ちた位置を
     // 強制復帰ラインとする。カメラの投影結果に依存せず、必ず落下を検出できる。
     static constexpr float kPlayerFallLimitY = -3.0f;
     bool playerGrounded_ = false;
     size_t supportingFallingFloor_ = static_cast<size_t>(-1);
-    static constexpr int kAirDashDurationFrames = 9; // 60 Hzで0.15秒
-    static constexpr float kAirDashSpeed = 15.0f;
     bool airDashUsed_ = false;
     int airDashFrames_ = 0;
     float airDashDirection_ = 1.0f;
