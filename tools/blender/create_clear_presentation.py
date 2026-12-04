@@ -1,7 +1,8 @@
-"""Create the bright clear-scene sky dome and GOAL CLEAR 3D lettering."""
+"""Create the clear-scene assets, or just the lettering with -- --letters-only."""
 
 from pathlib import Path
 import math
+import sys
 import bpy
 
 
@@ -109,7 +110,7 @@ def create_sky():
     bpy.data.objects.remove(sphere, do_unlink=True)
 
 
-def create_text(name, body, target_width, extrusion, target_height=None):
+def create_text(name, body, target_width, extrusion, target_height=None, center_mesh=False):
     image = make_image(
         "goal_clear_text",
         64,
@@ -141,6 +142,12 @@ def create_text(name, body, target_width, extrusion, target_height=None):
              else target_width / max(text.dimensions.x, 0.001))
     text.scale = (scale, scale, scale)
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    if center_mesh:
+        for axis in (0, 1):
+            coordinates = [vertex.co[axis] for vertex in text.data.vertices]
+            center = (min(coordinates) + max(coordinates)) * 0.5
+            for vertex in text.data.vertices:
+                vertex.co[axis] -= center
     text.rotation_euler.x = -math.pi * 0.5
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
     uv = text.data.uv_layers.active or text.data.uv_layers.new(name="UVMap")
@@ -150,11 +157,26 @@ def create_text(name, body, target_width, extrusion, target_height=None):
 
 
 clear_scene()
-create_sky()
-create_text("goal_clear", "GOAL CLEAR", 7.2, 0.075)
-create_text("press_enter_stage_select", "PRESS ENTER", 3.6, 0.045)
-for index, glyph in enumerate("GOALCLEAR"):
-    create_text(f"goal_clear_letter_{index:02d}", glyph, 0.72, 0.075,
-                target_height=1.32)
-bpy.ops.wm.save_as_mainfile(filepath=str(OUT / "clear_presentation.blend"))
+letters_only = "--letters-only" in sys.argv
+time_only = "--time-only" in sys.argv
+record_only = "--record-only" in sys.argv
+if not letters_only and not time_only and not record_only:
+    create_sky()
+    create_text("goal_clear", "COURSE CLEAR", 7.2, 0.075)
+    create_text("press_enter_stage_select", "PRESS ENTER", 3.6, 0.045)
+if not time_only and not record_only:
+    for index, glyph in enumerate("COURSECLEAR"):
+        create_text(f"goal_clear_letter_{index:02d}", glyph, 0.72, 0.075,
+                    target_height=1.32)
+if not letters_only and not record_only:
+    create_text("clear_time_label", "CLEAR TIME", 2.55, 0.040, center_mesh=True)
+    for digit in "0123456789":
+        create_text(f"clear_time_{digit}", digit, 0.0, 0.055, target_height=0.74, center_mesh=True)
+    create_text("clear_time_colon", ":", 0.0, 0.055, target_height=0.54, center_mesh=True)
+    create_text("clear_time_dot", ".", 0.0, 0.055, target_height=0.13, center_mesh=True)
+if not letters_only:
+    create_text("best_time_label", "BEST TIME", 2.25, 0.035, center_mesh=True)
+    create_text("new_record_label", "NEW RECORD", 2.15, 0.035, center_mesh=True)
+if not letters_only and not time_only and not record_only:
+    bpy.ops.wm.save_as_mainfile(filepath=str(OUT / "clear_presentation.blend"))
 print(f"CLEAR_PRESENTATION_EXPORTED:{OUT}")

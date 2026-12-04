@@ -3464,7 +3464,7 @@ vn 0.2401 0.9660 0.0962
 vn 0.2401 -0.9660 0.0962
 vt 0.500000 0.500000
 s 0
-usemtl GoalClearTextMaterial.003
+usemtl GoalClearTextMaterial.001
 f 12/1/1 14/1/1 13/1/1
 f 12/1/1 15/1/1 14/1/1
 f 11/1/1 15/1/1 12/1/1

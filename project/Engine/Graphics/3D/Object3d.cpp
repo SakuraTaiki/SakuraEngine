@@ -180,6 +180,13 @@ void Object3d::SetUVTransform(const Transform& t) {
 
 // 処理概要: 更新済みの状態を使用して、担当する表示またはデバッグUIを描画する。
 // 注意事項: GPUリソースと描画パイプラインが初期化済みであることを前提とする。
+void Object3d::DrawParticle() {
+    if (!object3dCommon_ || !model_) return;
+    object3dCommon_->SetParticlePipeline();
+    Draw();
+    object3dCommon_->PreDraw();
+}
+
 void Object3d::Draw() {
     if (!model_) {
         return;

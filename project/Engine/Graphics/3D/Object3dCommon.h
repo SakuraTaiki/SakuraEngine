@@ -51,6 +51,7 @@ class Object3dCommon {
 public:
     void Initialize(DirectXCommon* dxCommon);
     void PreDraw(); // 描画前設定
+    void SetParticlePipeline();
 
     DirectXCommon* GetDxCommon() const { return dxCommon_; }
     ID3D12RootSignature* GetRootSignature() const { return rootSignature_.Get(); }
@@ -224,6 +225,7 @@ private:
 
     Microsoft::WRL::ComPtr<ID3D12RootSignature> rootSignature_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState> pipelineState_;
+    Microsoft::WRL::ComPtr<ID3D12PipelineState> particlePipelineState_;
     Microsoft::WRL::ComPtr<ID3D12RootSignature>
         skinningComputeRootSignature_;
     Microsoft::WRL::ComPtr<ID3D12PipelineState>

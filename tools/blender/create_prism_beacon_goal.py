@@ -3,6 +3,7 @@
 from pathlib import Path
 import math
 import bpy
+from mathutils import Matrix, Vector
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -109,51 +110,61 @@ def crystal(name, location, radius, scale, palette, material):
 
 def build(material):
     parts = []
-    # Broad visual base, while gameplay collision remains the original 0.3 x 2.0 trigger.
-    parts.append(box("Foundation", (0, -0.91, 0), (0.78, 0.18, 0.62), 0, material, 0.055))
-    parts.append(box("GoldBase", (0, -0.78, 0), (0.62, 0.16, 0.52), 2, material, 0.045))
-
-    # Two unequal pillars and an offset repair band keep it from looking perfectly generated.
-    parts.append(box("LeftPillar", (-0.27, 0.0, 0), (0.13, 1.62, 0.46), 1, material, 0.035))
-    parts.append(box("RightPillar", (0.27, 0.02, 0), (0.13, 1.58, 0.46), 2, material, 0.035))
-    parts.append(box("RepairBand", (-0.27, -0.18, -0.25), (0.18, 0.19, 0.04), 6, material, 0.018,
-                     rotation=(0, 0, math.radians(-4))))
-    parts.append(box("Crown", (0, 0.83, 0), (0.70, 0.18, 0.52), 2, material, 0.05))
-
-    # Central core is tall enough to remain identifiable during the intro camera sweep.
-    parts.append(crystal("PrismCore", (0, 0.02, 0), 0.29, (0.72, 2.15, 0.70), 4, material))
-    parts.append(crystal("CoreLight", (0.0, 0.05, -0.255), 0.16, (0.46, 2.3, 0.20), 5, material))
-    parts.append(crystal("CoreLightFar", (0.0, 0.05, 0.255), 0.16, (0.46, 2.3, 0.20), 5, material))
-
-    # Upward crown marker reads as a destination, not another stage obstacle.
-    parts.append(crystal("CrownPrism", (0, 1.00, 0), 0.20, (0.82, 0.78, 0.62), 3, material))
-    parts.append(box("LeftFootRune", (-0.18, -0.69, -0.278), (0.16, 0.035, 0.025), 7, material, 0.008))
-    parts.append(box("RightFootRune", (0.14, -0.69, -0.278), (0.24, 0.035, 0.025), 4, material, 0.008))
-    return parts
+    for side in (-1, 1):
+        parts.append(box("Pillar", (side*.36, .17, 0), (.13, .92, .52), 2, material))
+        parts.append(box("PillarInlay", (side*.36, .17, -.27), (.055,.72,.025), 4, material, .01))
+    parts.append(box("Lintel", (0,.64,0), (.92,.16,.56), 2, material, .04))
+    parts.append(box("Interior", (0,.16,.25), (.63,.85,.04), 7, material, .01))
+    parts.append(crystal("CrownPrism", (0,.89,0), .22, (.82,.78,.62), 5, material))
+    return parts, [
+        box("DoorLeaf", (0,.16,-.24), (.58,.83,.065), 1, material),
+        box("DoorGlass", (0,.19,-.278), (.40,.64,.025), 4, material, .012),
+        box("DoorInlay", (0,.19,-.295), (.065,.46,.016), 5, material, .007),
+        box("DoorHandle", (.205,.12,-.306), (.05,.095,.04), 3, material, .01),
+    ]
 
 
-def export(parts):
+def export(parts, filename, pivot=(0,0,0)):
     bpy.ops.object.select_all(action="DESELECT")
     for part in parts:
         part.select_set(True)
     bpy.context.view_layer.objects.active = parts[0]
     bpy.ops.object.join()
     model = bpy.context.object
-    model.name = "PrismBeaconGoal"
-    bpy.ops.object.shade_smooth_by_angle()
-    bpy.ops.wm.save_as_mainfile(filepath=str(OUT / "prism_beacon.blend"))
+    model.name = filename
+    # Convert authored game XY to Blender Z-up before OBJ export.
+    basis = Matrix(((1,0,0,0),(0,0,-1,0),(0,1,0,0),(0,0,0,1)))
+    model.data.transform(basis @ Matrix.Translation(-Vector(pivot)) @ model.matrix_world)
+    model.matrix_world = Matrix.Identity(4)
     bpy.ops.wm.obj_export(
-        filepath=str(OUT / "prism_beacon.obj"),
+        filepath=str(OUT / (filename + ".obj")),
         export_selected_objects=True,
         export_materials=True,
         export_triangulated_mesh=True,
-        forward_axis="NEGATIVE_Y",
-        up_axis="Z",
+        forward_axis="NEGATIVE_Z",
+        up_axis="Y",
+        path_mode="RELATIVE",
     )
 
 
 clear_scene()
 texture = make_texture()
 material = make_material(texture)
-export(build(material))
+frame, door = build(material)
+# Keep the editable source as separate frame/door pieces; export disposable copies.
+bpy.context.preferences.filepaths.save_version = 0
+bpy.ops.wm.save_as_mainfile(filepath=str(OUT / "prism_beacon.blend"))
+
+def copies(parts):
+    result = []
+    for part in parts:
+        obj = part.copy()
+        obj.data = part.data.copy()
+        bpy.context.collection.objects.link(obj)
+        result.append(obj)
+    return result
+
+export(copies(frame + door), "prism_beacon")
+export(copies(frame), "prism_beacon_frame")
+export(copies(door), "prism_beacon_door", (-.29, 0, -.24))
 print(f"PRISM_BEACON_EXPORTED:{OUT}")

@@ -1,7 +1,9 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <vector>
 
 #include "MyMath.h"
@@ -14,10 +16,12 @@ struct ImDrawList;
 // クリア画面に必要な状態と操作をまとめ、StageEditorから内部実装を隠す。
 class ClearPresentationController final {
 public:
+    enum class Course { Other, Stage1, Stage2 };
     void Initialize(Object3dCommon* common, uint32_t environmentTexture);
     void Finalize();
 
-    void Start();
+    void Start(uint64_t elapsedCentiseconds, Course course,
+        std::optional<uint64_t> bestCentiseconds, bool newRecord);
     void Reset();
     void Update(float deltaTime, const Camera* camera, bool enterTriggered);
     void Draw3D() const;
@@ -40,9 +44,45 @@ private:
 
     Object3dCommon* common_ = nullptr;
     uint32_t environmentTexture_ = 0;
-    std::unique_ptr<Object3d> promptObject_;
-    std::vector<std::unique_ptr<Object3d>> letterObjects_;
+    static constexpr size_t kOutlineDirections = 8;
+    struct ClearLetter {
+        std::unique_ptr<Object3d> face;
+        std::unique_ptr<Object3d> backing;
+        std::array<std::unique_ptr<Object3d>, kOutlineDirections> outline;
+        bool visible = false;
+    };
+    ClearLetter prompt_;
+    ClearLetter timeLabel_;
+    ClearLetter bestTimeLabel_;
+    ClearLetter recordLabel_;
+    std::array<ClearLetter, 8> timeCharacters_;
+    std::array<ClearLetter, 8> bestTimeCharacters_;
+    std::array<Model*, 12> timeModels_{};
+    std::array<unsigned, 8> timeGlyphs_{};
+    std::array<unsigned, 8> bestTimeGlyphs_{};
+    void SetTimeGlyphs(uint64_t elapsedCentiseconds, std::array<unsigned, 8>& glyphs,
+        std::array<ClearLetter, 8>& characters);
+    bool showBestTime_ = false;
+    bool newRecord_ = false;
+    ClearLetter CreateLayeredText(const char* fileName) const;
+    static void DrawLayeredText(const ClearLetter& text);
+    void UpdateCourseDiorama(const Vector3& eye, float exitScale);
+    void DrawCourseDiorama() const;
+    enum DioramaPart : size_t { LeftFloor, RightFloor, Runner, GoalFrame, GoalDoor,
+        FallingFloor, SpringPad, Key, LockedDoor, DioramaPartCount };
+    std::array<std::unique_ptr<Object3d>, DioramaPartCount> diorama_;
+    std::array<std::unique_ptr<Object3d>, 8> goalGlints_;
+    std::array<Model*, 4> runnerPoses_{};
+    Course course_ = Course::Other;
+    bool dioramaVisible_ = false;
+    bool goalGlintsVisible_ = false;
+    std::vector<ClearLetter> letterObjects_;
     std::vector<AmbientBlock> ambientBlocks_;
+    struct ConfettiPiece {
+        std::unique_ptr<Object3d> object;
+        bool visible = false;
+    };
+    std::vector<ConfettiPiece> celebrationConfetti_;
     bool active_ = false;
     bool exitActive_ = false;
     float presentationTimer_ = 0.0f;

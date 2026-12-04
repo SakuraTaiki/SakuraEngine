@@ -102,6 +102,7 @@ private:
         Vector4 color{1.0f, 1.0f, 1.0f, 1.0f};
         float age = 0.0f;
         float lifetime = 0.8f;
+        float fadeDelay = 0.0f;
         float baseScale = 0.12f;
         float rotationSpeed = 0.0f;
     };
@@ -165,15 +166,20 @@ private:
     void UpdatePlayer(Input* input);
     void UpdatePlayerFacingVisual(float moveInput, float deltaTime);
     void ApplyPlayerVisualTransform();
+    void UpdatePlayerMotionVisual(float horizontalDistance, bool landed, bool dashing,
+        bool climbing, float deltaTime);
     void UpdateGameFlow(Input* input);
-    void EmitTitleStartParticles();
+    void EmitTitleStartParticles(bool fromGate = false);
+    void UpdateScreenParticles(float deltaTime);
+    void EmitParticleBurst(const char* asset, Vector3 origin, Vector4 color, int count,
+        float speed, float scale, float upwardBias, float lifetime);
     void EmitCountdownImpactParticles(int count);
     void UpdateTitleStartParticles(float deltaTime);
     void UpdateGoalPreviewEffect();
     void UpdateRuntimeObjects(float deltaTime);
     void UpdateEnemies(float deltaTime);
     void UpdateGimmickCollisions(Input* input, float deltaTime);
-    void ResolvePlacedSolidCollisions();
+    void ResolvePlacedSolidCollisions(float previousPlayerBottom);
     bool IsPlayerOverlappingPlacement(size_t index, float padding = 0.0f) const;
     bool IsRuntimePlacementActive(size_t index) const;
     Vector3 GetRuntimePlacementPosition(size_t index) const;
@@ -256,6 +262,7 @@ private:
     std::unique_ptr<Object3d> cursorObject_;
     std::unique_ptr<Object3d> cursorFrameObject_;
     std::unique_ptr<Object3d> playerObject_;
+    std::unique_ptr<Object3d> goalDoorObject_;
     std::unique_ptr<Object3d> goalPreviewArrowObject_;
     std::unique_ptr<Object3d> goalPreviewLabelObject_;
     // 1文字ずつ奥から登場させる「PRISM PASSAGE」の3Dブロック文字。
@@ -266,8 +273,15 @@ private:
     std::unique_ptr<Object3d> stageSelectStage1Object_;
     std::unique_ptr<Object3d> stageSelectStage2Object_;
     float stageSelectPulseTimer_ = 0.0f;
+    std::vector<std::unique_ptr<Object3d>> stageLockLinks_;
+    std::unique_ptr<Object3d> stageLockBody_;
+    std::unique_ptr<Object3d> stageLockShackle_;
+    void UpdateStageLockVisual(const Vector3& eye);
+    bool stageTwoUnlocked_ = false;
+    float stageTwoUnlockTime_ = 0.0f;
     // ステージ開始前とプレイ中TAB表示で共用するギミック一覧。
     bool gimmickGuideFromPlaying_ = false;
+    bool gimmickGuideCategoryFocused_ = true;
     int selectedGimmickGuideCategory_ = 0;
     int selectedGimmickGuideEntry_ = 0;
     float gimmickGuidePulseTimer_ = 0.0f;
@@ -275,6 +289,11 @@ private:
     std::vector<std::unique_ptr<Object3d>> gimmickGuideIconObjects_;
     std::vector<std::unique_ptr<Object3d>> gimmickGuideThumbnailObjects_;
     std::vector<std::unique_ptr<Object3d>> gimmickGuideTextObjects_;
+    std::vector<Vector2> gimmickGuideTextZRanges_;
+    std::vector<Vector2> gimmickGuideCategoryZRanges_;
+    std::vector<std::unique_ptr<Object3d>> gimmickGuideTextOutlineObjects_;
+    void UpdateGimmickGuideTextOutline(size_t slot, Object3d& label, float width);
+    void DrawGimmickGuideText(size_t slot, Object3d& label);
     std::vector<std::unique_ptr<Object3d>> gimmickGuideCategoryObjects_;
     std::unique_ptr<Object3d> pauseRestartObject_;
     std::unique_ptr<Object3d> pauseBackToSelectObject_;
@@ -294,8 +313,20 @@ private:
     // 開始カウント用の立体ブロック数字。添字0から「1」「2」「3」の順で保持する。
     std::vector<std::unique_ptr<Object3d>> countdownDigitObjects_;
     std::vector<TitleStartParticle> titleStartParticles_;
+    GameFlowState particleScreen_ = GameFlowState::Playing;
+    float screenParticleTimer_ = 0.0f;
+    unsigned screenParticleStep_ = 0;
     std::vector<TitleAmbientBlock> titleAmbientBlocks_;
     float titleAmbientBlockTimer_ = 0.0f;
+    std::vector<std::unique_ptr<Object3d>> titleDioramaTiles_;
+    std::unique_ptr<Object3d> titleDioramaGate_;
+    std::unique_ptr<Object3d> titleDioramaDoor_;
+    float titleGateTransition_ = 0.0f;
+    std::unique_ptr<Object3d> titleDioramaRunner_;
+    std::unique_ptr<Object3d> titleDioramaJet_;
+    float titleDioramaTime_ = 0.0f;
+    bool titleDioramaJetVisible_ = false;
+    void UpdateTitleDiorama(float deltaTime);
     std::vector<RespawnEffectBlock> respawnEffectBlocks_;
     bool respawnEffectActive_ = false;
     bool respawnEffectFromFall_ = false;
@@ -315,15 +346,44 @@ private:
     float playerTurnTargetAngle_ = 0.0f;
     float playerTurnTimer_ = 0.18f;
     float playerTurnLean_ = 0.0f;
+    float playerStepPhase_ = 0.0f;
+    float playerLandingTime_ = 0.0f;
+    float playerJumpBoostTime_ = 0.0f;
+    bool playerVerticalJump_ = false;
+    float playerMotionBob_ = 0.0f;
+    float playerMotionLean_ = 0.0f;
+    float playerMotionStretch_ = 0.0f;
+    static constexpr int kPlayerWalkPoseCount = 12;
+    Model* playerIdleModel_ = nullptr;
+    Model* playerWalkModels_[kPlayerWalkPoseCount]{};
+    Model* playerJumpModel_ = nullptr;
+    Model* playerJumpBoostModel_ = nullptr;
+    Model* playerJumpMidModel_ = nullptr;
+    Model* playerVerticalJumpModel_ = nullptr;
+    Model* playerVerticalBoostModel_ = nullptr;
+    Model* playerVerticalMidModel_ = nullptr;
+    Model* playerFallModel_ = nullptr;
+    Model* playerLandModel_ = nullptr;
     static constexpr float kPlayerTurnDuration = 0.18f;
     static constexpr float kPlayerHalfSize = 0.5f;
-    static constexpr float kPlayerMoveSpeed = 5.0f;
+    // 縦のサイズは維持し、1マス幅の落下床へ隣のタイルに引っかからず降りられるようにする。
+    static constexpr float kPlayerTileHalfWidth = 0.36f;
+    static constexpr float kPlayerMoveSpeed = 6.0f;
+    static constexpr float kPlayerClimbSpeed = 3.75f;
     static constexpr float kPlayerJumpSpeed = 9.0f;
     static constexpr float kPlayerGravity = 24.0f;
     // ステージの床はY=0以上に配置されるため、床より十分下に落ちた位置を
     // 強制復帰ラインとする。カメラの投影結果に依存せず、必ず落下を検出できる。
     static constexpr float kPlayerFallLimitY = -3.0f;
     bool playerGrounded_ = false;
+    size_t supportingFallingFloor_ = static_cast<size_t>(-1);
+    static constexpr int kAirDashDurationFrames = 9; // 60 Hzで0.15秒
+    static constexpr float kAirDashSpeed = 15.0f;
+    bool airDashUsed_ = false;
+    int airDashFrames_ = 0;
+    float airDashDirection_ = 1.0f;
+    float airDashReadyFlash_ = 0.0f;
+    void EmitAirDashTrail();
     Vector3 playerRespawnPosition_{1.5f,2.5f,0.0f};
     std::vector<uint8_t> runtimePlacementActive_;
     std::vector<uint8_t> runtimePlacementTouching_;
@@ -337,6 +397,7 @@ private:
     std::vector<uint8_t> runtimeSavePointUsed_;
     std::vector<uint8_t> runtimeTileActive_;
     float runtimeTime_ = 0.0f;
+    uint64_t clearPlayFrames_ = 0;
     float playerFlashTimer_ = 0.0f;
     float playerDamageCooldown_ = 0.0f;
     float runtimeMessageTimer_ = 0.0f;
@@ -392,6 +453,13 @@ private:
     bool pSwitchActive_ = false;
     bool onOffActive_ = true;
     bool goalReached_ = false;
+    float goalFireworkTime_ = 0.0f;
+    int goalFireworkCue_ = 0;
+    Vector3 goalFireworkOrigin_{};
+    size_t goalFireworkPlacement_ = static_cast<size_t>(-1);
+    Vector3 goalEntryStart_{};
+    void UpdateGoalEntry();
+    void UpdateGoalFireworks(float deltaTime);
     GameFlowState gameFlowState_ = GameFlowState::Title;
     // Release版ステージセレクトで選択しているカード（0: Stage 1, 1: Stage 2）。
     int selectedReleaseStage_ = 0;
