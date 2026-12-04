@@ -3,6 +3,8 @@
 #include <cmath>
 
 namespace {
+constexpr float kRestoreDepth = 0.85f;
+constexpr float kRestoreDuration = 0.60f;
 class WaitingState final : public FallingFloorState {
 public:
     FallingFloorUpdateResult Update(
@@ -27,10 +29,11 @@ class WarningState final : public FallingFloorState {
 public:
     FallingFloorUpdateResult Update(
         const FallingFloorUpdateContext& context) override {
-        timer_ -= context.deltaTime;
         FallingFloorUpdateResult result{};
         result.position = context.spawnPosition;
-        result.position.x += std::sin(context.runtimeTime * 55.0f) * 0.035f;
+        // 一度踏んで警告状態に入った床は、プレイヤーが離れても落下する。
+        timer_ -= context.deltaTime;
+        result.visualOffsetX = std::sin(context.runtimeTime * 55.0f) * 0.035f;
         result.nextPhase = FallingFloorPhase::Warning;
         result.visualFile = "falling_ruin_warning.obj";
         if (timer_ <= 0.0f) {
@@ -45,21 +48,21 @@ public:
     }
 
 private:
-    float timer_ = 0.7f;
+    float timer_ = 0.5f;
 };
 
 class FallingState final : public FallingFloorState {
 public:
     FallingFloorUpdateResult Update(
         const FallingFloorUpdateContext& context) override {
-        velocity_ -= 18.0f * context.deltaTime;
         FallingFloorUpdateResult result{};
+        result.fallStarted = velocity_ == 0.0f;
+        velocity_ -= 18.0f * context.deltaTime;
         result.position = context.currentPosition;
         result.position.y += velocity_ * context.deltaTime;
         result.nextPhase = FallingFloorPhase::Falling;
         result.visualFile = "falling_ruin_broken.obj";
         if (result.position.y < -3.0f) {
-            result.position = context.spawnPosition;
             result.collisionEnabled = false;
             result.transitionRequested = true;
             result.nextPhase = FallingFloorPhase::Hidden;
@@ -86,8 +89,8 @@ public:
         result.collisionEnabled = false;
         if (timer_ <= 0.0f) {
             result.transitionRequested = true;
-            result.nextPhase = FallingFloorPhase::Waiting;
-            result.collisionEnabled = true;
+            result.nextPhase = FallingFloorPhase::Restoring;
+            result.position.y -= kRestoreDepth;
         }
         return result;
     }
@@ -97,7 +100,32 @@ public:
     }
 
 private:
-    float timer_ = 1.6f;
+    float timer_ = 1.0f;
+};
+
+class RestoringState final : public FallingFloorState {
+public:
+    FallingFloorUpdateResult Update(const FallingFloorUpdateContext& context) override {
+        elapsed_ += context.deltaTime;
+        FallingFloorUpdateResult result{};
+        result.position = context.spawnPosition;
+        if (elapsed_ >= kRestoreDuration) {
+            result.nextPhase = FallingFloorPhase::Waiting;
+            result.transitionRequested = true;
+        } else {
+            const float t = elapsed_ / kRestoreDuration;
+            const float remaining = 1.0f - t;
+            result.position.y -= kRestoreDepth * remaining * remaining;
+            result.nextPhase = FallingFloorPhase::Restoring;
+            result.collisionEnabled = false;
+        }
+        return result;
+    }
+
+    FallingFloorPhase GetPhase() const override { return FallingFloorPhase::Restoring; }
+
+private:
+    float elapsed_ = 0.0f;
 };
 
 std::unique_ptr<FallingFloorState> CreateState(FallingFloorPhase phase) {
@@ -110,6 +138,8 @@ std::unique_ptr<FallingFloorState> CreateState(FallingFloorPhase phase) {
         return std::make_unique<FallingState>();
     case FallingFloorPhase::Hidden:
         return std::make_unique<HiddenState>();
+    case FallingFloorPhase::Restoring:
+        return std::make_unique<RestoringState>();
     }
     return std::make_unique<WaitingState>();
 }
@@ -126,7 +156,8 @@ FallingFloorUpdateResult FallingFloorBehavior::Update(
 }
 
 bool FallingFloorBehavior::IsCollisionEnabled() const {
-    return state_ && state_->GetPhase() != FallingFloorPhase::Hidden;
+    return state_ && state_->GetPhase() != FallingFloorPhase::Hidden &&
+        state_->GetPhase() != FallingFloorPhase::Restoring;
 }
 
 FallingFloorPhase FallingFloorBehavior::GetPhase() const {

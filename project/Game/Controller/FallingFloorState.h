@@ -8,7 +8,8 @@ enum class FallingFloorPhase {
     Waiting,
     Warning,
     Falling,
-    Hidden
+    Hidden,
+    Restoring
 };
 
 struct FallingFloorUpdateContext {
@@ -21,9 +22,11 @@ struct FallingFloorUpdateContext {
 
 struct FallingFloorUpdateResult {
     Vector3 position{};
+    float visualOffsetX = 0.0f;
     FallingFloorPhase nextPhase = FallingFloorPhase::Waiting;
     bool transitionRequested = false;
     bool warningStarted = false;
+    bool fallStarted = false;
     bool collisionEnabled = true;
     const char* visualFile = "falling_ruin_idle.obj";
 };

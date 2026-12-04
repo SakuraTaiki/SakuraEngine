@@ -64,6 +64,12 @@ void Object3dCommon::PreDraw() {
     commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
 }
 
+void Object3dCommon::SetParticlePipeline() {
+    if (particlePipelineState_) {
+        dxCommon_->GetCommandList()->SetPipelineState(particlePipelineState_.Get());
+    }
+}
+
 // 処理概要: 外部から渡された値を、担当オブジェクトの状態へ反映する。
 // 注意事項: 必要に応じて範囲制限や依存データの再計算も行う。
 void Object3dCommon::SetDefaultLight() {
@@ -312,6 +318,11 @@ void Object3dCommon::CreateGraphicsPipeline() {
         assert(false);
     } else {
         OutputDebugStringA("CreateGraphicsPipelineState Success!\n");
+        // 深度テストは維持し、深度ベースの輪郭検出には粒を含めない。
+        psoDesc.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
+        hr = dxCommon_->GetDevice()->CreateGraphicsPipelineState(
+            &psoDesc, IID_PPV_ARGS(&particlePipelineState_));
+        assert(SUCCEEDED(hr));
     }
 }
 

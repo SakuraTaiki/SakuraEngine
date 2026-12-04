@@ -56,6 +56,7 @@ public:
     void Initialize(Object3dCommon* object3dCommon);
     void Update();
     void Draw();
+    void DrawParticle();
 
     void SetModel(Model* model);
     Model* GetModel() { return model_; }

@@ -67,6 +67,16 @@ public:
     }
 
     size_t GetVertexCount() const { return vertices_.size(); }
+    Vector2 GetLocalZRange() const {
+        if (vertices_.empty()) return {};
+        Vector2 range{vertices_.front().position.z, vertices_.front().position.z};
+        for (const auto& vertex : vertices_) {
+            const float z = vertex.position.z;
+            if (z < range.x) range.x = z;
+            if (z > range.y) range.y = z;
+        }
+        return range;
+    }
     ID3D12Resource* GetVertexBufferResource() const {
         return vertexBuffer_.Get();
     }

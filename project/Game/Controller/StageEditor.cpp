@@ -18,7 +18,9 @@
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
+#include <optional>
 #include <stdexcept>
+#include <string_view>
 #include "Json.h"
 
 #ifdef USE_IMGUI
@@ -26,6 +28,27 @@
 #endif
 
 namespace {
+constexpr float kTitleGateBurstTime = 0.24f;
+constexpr float kTitleGateSwitchTime = 0.88f;
+constexpr float kTitleGateEndTime = 1.14f;
+constexpr float kTitleGateX = 4.35f;
+constexpr float kTitleGateY = -0.89f;
+constexpr float kTitleGateZ = 23.2f;
+constexpr size_t kGuideOutlineDirections = 8;
+constexpr size_t kGuideNameOutlineSlot = 6;
+constexpr size_t kGuideDetailOutlineSlot = 7;
+
+// The guide faces the camera with a 90-degree X rotation: local Z is screen height.
+void PlaceGuideLabel(Object3d& label, Vector2 localZ, Vector3 center,
+    float targetHeight, float depthScale, float fallbackScale) {
+    const float height = localZ.y - localZ.x;
+    const float scale = height > 0.001f ? targetHeight / height : fallbackScale;
+    center.y += (localZ.x + localZ.y) * 0.5f * scale;
+    label.SetPosition(center);
+    label.SetRotation({1.57079632679f, 0.0f, 0.0f});
+    label.SetScale({scale, depthScale, scale});
+}
+constexpr char kActionParticleDirectory[] = "Resources/Particles/Action";
 constexpr float kPi = 3.14159265358979323846f;
 constexpr float kTitleBounceDuration = 0.22f;
 constexpr float kTitleStorageStart = 0.18f;
@@ -58,7 +81,7 @@ const StageEditor::ItemDefinition kItems[] = {
     {14, "Ladder", StageEditor::Category::Gimmick, "Resources/Editor", "joint_box.obj", {0.65f,0.4f,0.18f,1}, {0.5f,1.5f,0.2f}},
     {15, "Star", StageEditor::Category::Gimmick, "Resources/Editor", "ico_sphere.obj", {1,0.9f,0.15f,1}, {0.45f,0.45f,0.45f}},
     {16, "Bubble Pickup", StageEditor::Category::Gimmick, "Resources/Editor", "ico_sphere.obj", {0.45f,0.85f,1,0.65f}, {0.55f,0.55f,0.55f}},
-    {17, "Prism Beacon Goal", StageEditor::Category::Gimmick, "Resources/Goal/PrismBeacon", "prism_beacon.obj", {1,1,1,1}, {0.3f,2,0.3f}, {}, {}, {3.333333f,0.5f,3.333333f}},
+    {17, "Prism Beacon Goal", StageEditor::Category::Gimmick, "Resources/Goal/PrismBeacon", "prism_beacon.obj", {1,1,1,1}, {0.3f,2,0.3f}, {}, {}, {3.333333f,0.5f,3.333333f}, {6.0f,1.0f,4.0f}},
     {18, "Door", StageEditor::Category::Gimmick, "Resources/Editor", "joint_box.obj", {0.45f,0.2f,0.08f,1}, {0.8f,1.5f,0.2f}},
     {19, "P Switch", StageEditor::Category::Gimmick, "Resources/Editor", "joint_box.obj", {0.15f,0.45f,0.95f,1}, {0.8f,0.25f,0.8f}},
     {20, "Prism Key", StageEditor::Category::Gimmick, "Resources/Gimmick/PrismKey", "prism_key.obj", {1,1,1,1}, {0.55f,0.55f,0.35f}, {}, {}, {1,1,1}, {1,1,1}},
@@ -83,6 +106,53 @@ constexpr const char* kReleaseStageLabels[] = {
     "STAGE 1",
     "STAGE 2"
 };
+constexpr float kStageUnlockDuration = 1.35f;
+
+struct CourseRecordResult {
+    std::optional<uint64_t> best;
+    bool improved = false;
+};
+
+CourseRecordResult RecordCourseTime(int stageNumber, uint64_t elapsedCentiseconds) {
+    if (stageNumber != 1 && stageNumber != 2) return {};
+    try {
+        namespace fs = std::filesystem;
+        wchar_t localAppData[32768]{};
+        const DWORD length = GetEnvironmentVariableW(L"LOCALAPPDATA", localAppData, 32768);
+        if (length == 0 || length >= 32768) return {};
+        const auto directory = fs::path(localAppData) / L"PrismPassage" / L"Records";
+        const auto path = directory / (stageNumber == 1 ? L"stage1.txt" : L"stage2.txt");
+        const uint64_t time = (std::min)(elapsedCentiseconds, uint64_t{599999});
+        CourseRecordResult result;
+        {
+            std::ifstream input(path);
+            uint64_t stored{};
+            if (input >> stored && stored <= 599999) {
+                input >> std::ws;
+                if (input.eof()) result.best = stored;
+            }
+        }
+        if (result.best && time >= *result.best) return result;
+        std::error_code error;
+        fs::create_directories(directory, error);
+        if (error) return result;
+        // Keep the old record intact if writing the replacement fails.
+        auto temporary = path;
+        temporary += L".tmp";
+        {
+            std::ofstream output(temporary, std::ios::trunc);
+            output << time << '\n';
+            output.close();
+            if (!output) return result;
+        }
+        if (!MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+            return result;
+        return {time, result.best.has_value()};
+    } catch (const std::exception&) {
+        return {};
+    }
+}
+
 float DistanceSquared(const Vector3& a, const Vector3& b) {
     const float x=a.x-b.x, y=a.y-b.y, z=a.z-b.z;
     return x*x+y*y+z*z;
@@ -227,6 +297,12 @@ void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture
         "Resources/UI/StageSelect", "stage_1.obj");
     stageSelectStage2Object_ = createStageSelectObject(
         "Resources/UI/StageSelect", "stage_2.obj");
+    for (int i = 0; i < 26; ++i) {
+        stageLockLinks_.push_back(createStageSelectObject(
+            "Resources/UI/StageSelect", "stage_chain_link.obj"));
+    }
+    stageLockBody_ = createStageSelectObject("Resources/UI/StageSelect", "stage_lock_body.obj");
+    stageLockShackle_ = createStageSelectObject("Resources/UI/StageSelect", "stage_lock_shackle.obj");
     pauseRestartObject_ = createStageSelectObject(
         "Resources/UI/PauseMenu", "pause_restart.obj");
     pauseBackToSelectObject_ = createStageSelectObject(
@@ -251,6 +327,15 @@ void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture
     for (const char* fileName : guideTextFiles) {
         gimmickGuideTextObjects_.push_back(createStageSelectObject(
             "Resources/UI/GimmickGuide", fileName));
+        const auto* model = gimmickGuideTextObjects_.back()->GetModel();
+        gimmickGuideTextZRanges_.push_back(model ? model->GetLocalZRange() : Vector2{});
+    }
+    for (size_t i = 0; i < (kGuideDetailOutlineSlot + 1) * kGuideOutlineDirections; ++i) {
+        auto outline = std::make_unique<Object3d>();
+        outline->Initialize(object3dCommon_);
+        outline->SetEnableLighting(false);
+        outline->SetColor({0.016f, 0.022f, 0.055f, 1.0f});
+        gimmickGuideTextOutlineObjects_.push_back(std::move(outline));
     }
     constexpr const char* guideCategoryFiles[] = {
         "category_platform.obj", "category_movement.obj", "category_item.obj",
@@ -259,6 +344,8 @@ void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture
     for (const char* fileName : guideCategoryFiles) {
         gimmickGuideCategoryObjects_.push_back(createStageSelectObject(
             "Resources/UI/GimmickGuide", fileName));
+        const auto* model = gimmickGuideCategoryObjects_.back()->GetModel();
+        gimmickGuideCategoryZRanges_.push_back(model ? model->GetLocalZRange() : Vector2{});
     }
     struct GuideModelFile { const char* directory; const char* file; };
     constexpr GuideModelFile guideModelFiles[] = {
@@ -295,11 +382,14 @@ void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture
         digitObject->SetEnvironmentCoefficient(0.0f);
         countdownDigitObjects_.push_back(std::move(digitObject));
     }
-    // 決定パーティクルはDevelopmentでも確認できるよう、専用ブロックを常に読み込む。
-    Model* titleAmbientBlockModel = ModelManager::Load(
-        "Resources/Title",
-        "title_block_particle.obj"
-    );
+    // 発生フレームでディスク読み込みを行わないよう、演出素材を先読みする。
+    for (const char* asset : {"title_glint.obj", "title_launch.obj", "countdown_spark.obj",
+        "clear_confetti.obj", "defeat_shard.obj", "floor_chip.obj", "unlock_sliver.obj",
+        "key_glint.obj", "spring_streak.obj", "save_prism.obj", "dash_streak.obj",
+        "jump_streak.obj", "landing_dust.obj", "checkpoint_light.obj", "goal_firework.obj"}) {
+        ModelManager::Load(kActionParticleDirectory, asset);
+    }
+    Model* respawnFragmentModel = ModelManager::Load(kActionParticleDirectory, "respawn_fragment.obj");
     constexpr Vector3 respawnDirections[] = {
         {-0.95f, 0.75f, 0.10f}, {-0.55f, 1.00f, -0.08f},
         {-0.15f, 0.82f, 0.12f}, {0.25f, 1.05f, -0.10f},
@@ -323,7 +413,7 @@ void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture
         RespawnEffectBlock block{};
         block.object = std::make_unique<Object3d>();
         block.object->Initialize(object3dCommon_);
-        block.object->SetModel(titleAmbientBlockModel);
+        block.object->SetModel(respawnFragmentModel);
         block.object->SetEnableLighting(false);
         block.object->SetEnvironmentTexture(environmentTexture_);
         block.object->SetEnvironmentCoefficient(0.0f);
@@ -333,9 +423,6 @@ void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture
         block.rotationSpeed = 2.8f + static_cast<float>(i % 5) * 0.55f;
         respawnEffectBlocks_.push_back(std::move(block));
     }
-#ifndef PLAYER_RELEASE
-    (void)titleAmbientBlockModel;
-#endif
 #ifdef PLAYER_RELEASE
     // タイトル専用の小型ブロックOBJを複数生成し、背景に奥行きを作る。
     constexpr Vector3 ambientBlockOffsets[] = {
@@ -356,7 +443,7 @@ void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture
         TitleAmbientBlock block{};
         block.object = std::make_unique<Object3d>();
         block.object->Initialize(object3dCommon_);
-        block.object->SetModel(titleAmbientBlockModel);
+        block.object->SetModel(ModelManager::Load(kActionParticleDirectory, "title_glint.obj"));
         block.object->SetEnableLighting(false);
         block.object->SetEnvironmentTexture(environmentTexture_);
         block.object->SetEnvironmentCoefficient(0.0f);
@@ -377,10 +464,37 @@ void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture
     cursorFrameObject_->SetEnvironmentTexture(environmentTexture_);
     cursorFrameObject_->SetEnvironmentCoefficient(0.0f);
     playerObject_=std::make_unique<Object3d>();
+    ModelManager::Load("Resources/Goal/PrismBeacon", "prism_beacon_frame.obj");
+    goalDoorObject_ = std::make_unique<Object3d>();
+    goalDoorObject_->Initialize(object3dCommon_);
+    goalDoorObject_->SetModel(ModelManager::Load("Resources/Goal/PrismBeacon", "prism_beacon_door.obj"));
+    goalDoorObject_->SetEnableLighting(false);
     playerObject_->Initialize(object3dCommon_);
     // 正式自機モデルは既存の1タイル当たり判定内に収まる寸法で作成している。
     // 通常配色は専用テクスチャで表現し、Object3dの色は状態演出にだけ使用する。
-    playerObject_->SetModel(ModelManager::Load("Resources/Player", "prism_runner.obj"));
+    playerIdleModel_ = ModelManager::Load("Resources/Player", "prism_runner_idle.obj");
+    playerObject_->SetModel(playerIdleModel_);
+    for (int i = 0; i < kPlayerWalkPoseCount; ++i) {
+        char filename[40];
+        std::snprintf(filename, sizeof(filename), "prism_runner_walk_%02d.obj", i);
+        playerWalkModels_[i] = ModelManager::Load("Resources/Player", filename);
+    }
+    playerJumpModel_ = ModelManager::Load("Resources/Player", "prism_runner_jump.obj");
+    playerJumpBoostModel_ = ModelManager::Load("Resources/Player", "prism_runner_jump_boost.obj");
+    playerJumpMidModel_ = ModelManager::Load("Resources/Player", "prism_runner_jump_mid.obj");
+    playerVerticalJumpModel_ = ModelManager::Load("Resources/Player", "prism_runner_jump_vertical.obj");
+    playerVerticalBoostModel_ = ModelManager::Load("Resources/Player", "prism_runner_jump_vertical_boost.obj");
+    playerVerticalMidModel_ = ModelManager::Load("Resources/Player", "prism_runner_jump_vertical_mid.obj");
+    playerFallModel_ = ModelManager::Load("Resources/Player", "prism_runner_fall.obj");
+    playerLandModel_ = ModelManager::Load("Resources/Player", "prism_runner_land.obj");
+    for (int i = 0; i < 10; ++i) {
+        titleDioramaTiles_.push_back(createStageSelectObject(
+            "Resources/Block/PrismRuin", "prism_ruin_ground.obj"));
+    }
+    titleDioramaGate_ = createStageSelectObject("Resources/Goal/PrismBeacon", "prism_beacon_frame.obj");
+    titleDioramaDoor_ = createStageSelectObject("Resources/Goal/PrismBeacon", "prism_beacon_door.obj");
+    titleDioramaRunner_ = createStageSelectObject("Resources/Player", "prism_runner_idle.obj");
+    titleDioramaJet_ = createStageSelectObject(kActionParticleDirectory, "spring_streak.obj");
     playerObject_->SetColor({1.0f,1.0f,1.0f,1.0f});
     playerObject_->SetEnableLighting(false);
     playerObject_->SetEnvironmentTexture(environmentTexture_);
@@ -403,6 +517,9 @@ void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture
     RefreshStageFiles();
     LoadPlaylist();
     RefreshSaveDataAvailability();
+    // 解放は今回の起動中だけ保持する。旧セーブファイルは読み書きしない。
+    stageTwoUnlocked_ = false;
+    stageTwoUnlockTime_ = 0.0f;
 #if !defined(USE_IMGUI) || defined(PLAYER_RELEASE)
     // Release版はエディターやプレイリストの選択状態に依存させず、
     // 製品版ステージとして指定したSaveStage.jsonだけを読み込む。
@@ -425,11 +542,22 @@ void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture
 // 注意事項: 再初期化やアプリ終了時に参照を残さない。
 void StageEditor::Finalize() {
     titleAmbientBlocks_.clear();
+    titleDioramaTiles_.clear();
+    titleDioramaGate_.reset();
+    titleDioramaDoor_.reset();
+    titleGateTransition_ = 0.0f;
+    titleDioramaRunner_.reset();
+    titleDioramaJet_.reset();
+    titleDioramaTime_ = 0.0f;
+    titleDioramaJetVisible_ = false;
     respawnEffectBlocks_.clear();
     titleStartParticles_.clear();
     titlePromptObject_.reset();
     stageSelectStage1Object_.reset();
     stageSelectStage2Object_.reset();
+    stageLockLinks_.clear();
+    stageLockBody_.reset();
+    stageLockShackle_.reset();
     pauseRestartObject_.reset();
     pauseBackToSelectObject_.reset();
     objectivePickupKeyObject_.reset();
@@ -439,10 +567,14 @@ void StageEditor::Finalize() {
     gimmickGuideIconObjects_.clear();
     gimmickGuideThumbnailObjects_.clear();
     gimmickGuideTextObjects_.clear();
+    gimmickGuideTextOutlineObjects_.clear();
     gimmickGuideCategoryObjects_.clear();
+    gimmickGuideCategoryZRanges_.clear();
+    gimmickGuideTextZRanges_.clear();
     countdownDigitObjects_.clear();
     titleLetterObjects_.clear();
     playerObject_.reset();
+    goalDoorObject_.reset();
     goalPreviewArrowObject_.reset();
     goalPreviewLabelObject_.reset();
     cursorFrameObject_.reset();
@@ -475,6 +607,9 @@ void StageEditor::Update(Input* input) {
     if (movementHudActive) {
         movementHudPlayingTime_ += deltaTime;
     }
+    UpdateGoalFireworks(deltaTime);
+    UpdateTitleDiorama(deltaTime);
+    UpdateScreenParticles(deltaTime);
     UpdateTitleStartParticles(deltaTime);
     UpdateGoalPreviewEffect();
     if (stagePreviewObject_ && mode_ == Mode::GamePlay &&
@@ -505,6 +640,8 @@ void StageEditor::Update(Input* input) {
     for (auto& object:tileObjects_) if(object) object->Update();
     for (auto& object:objects_) if(object) object->Update();
     if (mode_ == Mode::GamePlay && gameFlowState_ == GameFlowState::Playing) {
+        // Count playable frames only; freeze at goal contact, before the exit animation.
+        if (!goalReached_) ++clearPlayFrames_;
         UpdatePlayer(input);
     }
     if(cursorObject_ && mode_==Mode::Editor) {
@@ -534,28 +671,19 @@ void StageEditor::Update(Input* input) {
                 auto& block = titleAmbientBlocks_[i];
                 if (!block.object) continue;
 
-                const float time = titleAmbientBlockTimer_ * block.speed + block.phase;
-                // 縦方向を主軸にゆっくり漂わせ、横方向は小さく揺らして文字を遮らない。
                 const float transitionProgress = startTransitionActive_
-                    ? std::clamp(
-                        startTransitionTimer_ / kStartTransitionBuildDuration,
-                        0.0f,
-                        1.0f)
+                    ? std::clamp(startTransitionTimer_ / kStartTransitionBuildDuration, 0.0f, 1.0f)
                     : 0.0f;
-                const float escapeDirection = block.baseOffset.x < 0.0f ? -1.0f : 1.0f;
+                const float time = titleAmbientBlockTimer_ * block.speed + block.phase;
+                const float direction = block.baseOffset.x < 0.0f ? -1.0f : 1.0f;
                 block.object->SetPosition({
                     cameraPosition.x + block.baseOffset.x + std::sin(time * 0.7f) * 0.22f +
-                        escapeDirection * transitionProgress * 7.5f,
+                        direction * transitionProgress * 7.5f,
                     cameraPosition.y + block.baseOffset.y + std::sin(time) * 0.42f,
                     cameraPosition.z + block.baseOffset.z + transitionProgress * 4.0f
                 });
-                block.object->SetRotation({
-                    time * 0.45f,
-                    time * 0.62f,
-                    time * 0.30f
-                });
-                const float pulse = 0.88f + 0.12f * std::sin(time * 1.4f);
-                const float scale = block.scale * pulse;
+                block.object->SetRotation({time * 0.45f, time * 0.62f, time * 0.30f});
+                const float scale = block.scale * (0.88f + 0.12f * std::sin(time * 1.4f));
                 block.object->SetScale({scale, scale, scale});
                 Vector4 transitionColor = block.color;
                 transitionColor.w *= 1.0f - transitionProgress * 0.75f;
@@ -709,7 +837,7 @@ void StageEditor::Update(Input* input) {
             };
             const Vector4 idleColor{0.52f, 0.59f, 0.68f, 0.78f};
 
-            auto updateLabel = [&](Object3d* object, float offsetX, bool selected) {
+            auto updateLabel = [&](Object3d* object, float offsetX, bool selected, bool locked = false) {
                 if (!object) return;
                 object->SetPosition({
                     cameraPosition.x + offsetX,
@@ -719,11 +847,14 @@ void StageEditor::Update(Input* input) {
                 object->SetRotation({kPi * 0.5f, 0.0f, 0.0f});
                 const float emphasis = selected ? selectedScale : 0.94f;
                 object->SetScale({-emphasis, emphasis, emphasis});
-                object->SetColor(selected ? selectedColor : idleColor);
+                object->SetColor(locked ? Vector4{0.32f, 0.38f, 0.49f, 0.72f}
+                    : (selected ? selectedColor : idleColor));
                 object->Update();
             };
             updateLabel(stageSelectStage1Object_.get(), -3.55f, stage1Selected);
-            updateLabel(stageSelectStage2Object_.get(),  3.55f, !stage1Selected);
+            updateLabel(stageSelectStage2Object_.get(), 3.55f, !stage1Selected,
+                !stageTwoUnlocked_ || stageTwoUnlockTime_ > 0.72f);
+            UpdateStageLockVisual(cameraPosition);
         }
     } else {
         stageSelectPulseTimer_ = 0.0f;
@@ -842,16 +973,17 @@ void StageEditor::Update(Input* input) {
                 auto& category = gimmickGuideCategoryObjects_[static_cast<size_t>(categoryIndex)];
                 const float centeredVisibleSlot = static_cast<float>(categorySlot) -
                     static_cast<float>(visibleCategories.size() - 1) * 0.5f;
-                category->SetPosition({cameraPosition.x + centeredVisibleSlot * categorySpacing,
-                    cameraPosition.y + 2.82f, cameraPosition.z + 21.25f});
-                category->SetRotation({kPi * 0.5f, 0.0f, 0.0f});
                 const bool selectedCategory = categoryIndex == selectedGimmickGuideCategory_;
-                const float categoryScale = selectedCategory ? 0.78f : 0.52f;
-                category->SetScale({categoryScale, categoryScale, categoryScale});
+                const float categoryScale = selectedCategory ? 0.88f : 0.60f;
+                PlaceGuideLabel(*category, gimmickGuideCategoryZRanges_[static_cast<size_t>(categoryIndex)],
+                    {cameraPosition.x + centeredVisibleSlot * categorySpacing,
+                        cameraPosition.y + 2.82f, cameraPosition.z + 21.25f},
+                    selectedCategory ? 0.60f : 0.42f, categoryScale * 2.65f, categoryScale);
                 category->SetColor(selectedCategory
                     ? Vector4{1.0f, 0.80f, 0.22f, 1.0f}
                     : Vector4{0.34f, 0.78f, 0.88f, 0.82f});
                 category->Update();
+                UpdateGimmickGuideTextOutline(static_cast<size_t>(categoryIndex), *category, 0.027f);
             }
 
             const auto makeDisplayPlacement = [&](size_t index) {
@@ -882,28 +1014,34 @@ void StageEditor::Update(Input* input) {
             const float previewMultiplier = mainPreviewScales[selectedIndex];
             preview->SetScale({previewScale.x * previewMultiplier,
                 previewScale.y * previewMultiplier, previewScale.z * previewMultiplier});
+            if (selectedPlacement.itemId == 17) {
+                // 扉と上部の結晶を構図の中央に収め、正面から少しだけ奥行きを見せる。
+                preview->SetPosition({previewBase.x, previewBase.y - 0.66f, previewBase.z});
+                preview->SetRotation({0.0f, -0.20f, 0.0f});
+                preview->SetScale({1.85f, 1.85f, 1.30f});
+                preview->SetEnableLighting(false);
+                preview->SetEnvironmentCoefficient(0.0f);
+            }
             const ItemDefinition* selectedDefinition = FindItem(selectedPlacement.itemId);
             preview->SetColor(selectedDefinition ? selectedDefinition->color : Vector4{1, 1, 1, 1});
             preview->Update();
 
             // 右側は1件だけを十分な大きさで表示し、長い日本語の縮小による潰れを防ぐ。
             auto& name = gimmickGuideTextObjects_[selectedIndex];
-            name->SetPosition({cameraPosition.x + 2.25f,
-                cameraPosition.y + 1.18f, cameraPosition.z + 21.25f});
-            name->SetRotation({kPi * 0.5f, 0.0f, 0.0f});
-            constexpr float nameScale = 1.32f;
-            name->SetScale({nameScale, nameScale, nameScale});
+            PlaceGuideLabel(*name, gimmickGuideTextZRanges_[selectedIndex],
+                {cameraPosition.x + 2.25f, cameraPosition.y + 1.18f, cameraPosition.z + 21.25f},
+                0.96f, 1.52f * 2.65f, 1.52f);
             name->SetColor({0.38f, 0.96f, 1.0f, 1.0f});
             name->Update();
+            UpdateGimmickGuideTextOutline(kGuideNameOutlineSlot, *name, 0.040f);
 
             auto& detail = gimmickGuideTextObjects_[8 + selectedIndex];
-            detail->SetPosition({cameraPosition.x + 2.25f,
-                cameraPosition.y - 0.32f, cameraPosition.z + 21.25f});
-            detail->SetRotation({kPi * 0.5f, 0.0f, 0.0f});
-            constexpr float detailScale = 1.18f;
-            detail->SetScale({detailScale, detailScale, detailScale});
+            PlaceGuideLabel(*detail, gimmickGuideTextZRanges_[8 + selectedIndex],
+                {cameraPosition.x + 2.25f, cameraPosition.y - 0.32f, cameraPosition.z + 21.25f},
+                0.57f, 1.38f * 2.65f, 1.38f);
             detail->SetColor({0.96f, 0.99f, 1.0f, 1.0f});
             detail->Update();
+            UpdateGimmickGuideTextOutline(kGuideDetailOutlineSlot, *detail, 0.031f);
 
             // 下部には現在カテゴリ内の種類だけを表示する。
             // 現在は最大2種類だが、将来5種類まで横へ拡張できる配置計算にする。
@@ -924,6 +1062,15 @@ void StageEditor::Update(Input* input) {
                 const float multiplier = thumbnailScales[index] * selectedPulse;
                 thumbnail->SetScale({baseScale.x * multiplier, baseScale.y * multiplier,
                     baseScale.z * multiplier});
+                if (placement.itemId == 17) {
+                    const float goalScale = 0.69f * selectedPulse;
+                    thumbnail->SetPosition({thumbnailBase.x,
+                        thumbnailBase.y - goalScale * 0.37f, thumbnailBase.z});
+                    thumbnail->SetRotation({0.0f, -0.14f, 0.0f});
+                    thumbnail->SetScale({goalScale, goalScale, goalScale * 0.72f});
+                    thumbnail->SetEnableLighting(false);
+                    thumbnail->SetEnvironmentCoefficient(0.0f);
+                }
                 const ItemDefinition* definition = FindItem(placement.itemId);
                 Vector4 color = definition ? definition->color : Vector4{1, 1, 1, 1};
                 if (!selectedThumbnail) {
@@ -1025,23 +1172,23 @@ void StageEditor::Update(Input* input) {
 
 // 処理概要: 決定入力時にPRESS ENTERの周囲へ初動パーティクルを生成する。
 // 注意事項: 文字の消滅とは分離し、白・シアン・金色の短い決定演出として扱う。
-void StageEditor::EmitTitleStartParticles() {
+void StageEditor::EmitTitleStartParticles(bool fromGate) {
     Camera* camera = object3dCommon_ ? object3dCommon_->GetDefaultCamera() : nullptr;
     // 専用の小型ブロックを使い、決定入力を鮮やかに見せる。
     Model* particleModel = ModelManager::Find(
-        "Resources/Title/title_block_particle.obj"
+        "Resources/Particles/Action/title_launch.obj"
     );
     if (!camera || !particleModel) {
         return;
     }
 
     titleStartParticles_.clear();
-    constexpr int promptParticleCount = 24;
+    const int promptParticleCount = fromGate ? 36 : 24;
     const Vector3& cameraPosition = camera->GetTranslate();
     const Vector3 origin{
-        cameraPosition.x,
-        cameraPosition.y - 2.95f,
-        cameraPosition.z + 21.5f
+        cameraPosition.x + (fromGate ? kTitleGateX : 0.0f),
+        cameraPosition.y + (fromGate ? kTitleGateY + 0.17f : -2.95f),
+        cameraPosition.z + (fromGate ? kTitleGateZ - 0.40f : 21.5f)
     };
     const Vector4 colors[] = {
         {0.95f, 0.98f, 1.00f, 1.0f},
@@ -1066,11 +1213,11 @@ void StageEditor::EmitTitleStartParticles() {
         particle.velocity = {
             std::cos(angle) * speed,
             std::sin(angle) * speed * 0.72f + 0.35f,
-            -0.15f - static_cast<float>(i % 3) * 0.05f
+            (fromGate ? -1.6f : -0.15f) - static_cast<float>(i % 3) * 0.05f
         };
         particle.color = colors[i % 3];
         particle.lifetime = 0.65f + static_cast<float>(i % 5) * 0.045f;
-        particle.baseScale = 0.08f + static_cast<float>(i % 4) * 0.025f;
+        particle.baseScale = (fromGate ? 0.13f : 0.08f) + static_cast<float>(i % 4) * 0.025f;
         particle.rotationSpeed = 3.0f + static_cast<float>(i % 7) * 0.55f;
         particle.object->SetPosition(particle.position);
         particle.object->SetScale({
@@ -1089,7 +1236,7 @@ void StageEditor::EmitTitleStartParticles() {
 void StageEditor::EmitCountdownImpactParticles(int count) {
     Camera* camera = object3dCommon_ ? object3dCommon_->GetDefaultCamera() : nullptr;
     Model* particleModel = ModelManager::Find(
-        "Resources/Title/title_block_particle.obj"
+        "Resources/Particles/Action/countdown_spark.obj"
     );
     if (!camera || !particleModel) return;
 
@@ -1140,6 +1287,105 @@ void StageEditor::EmitCountdownImpactParticles(int count) {
 
 // 処理概要: 放射したタイトル粒子を広げながら縮小・消滅させる。
 // 注意事項: ゲーム状態がタイトルから切り替わっても、寿命までは更新して自然に消す。
+void StageEditor::UpdateScreenParticles(float deltaTime) {
+    const auto screen = mode_ == Mode::GamePlay ? gameFlowState_ : GameFlowState::Playing;
+    if (screen != particleScreen_) {
+        if (screen == GameFlowState::Title || screen == GameFlowState::Clear ||
+            screen == GameFlowState::GameOver) {
+            titleStartParticles_.clear();
+        }
+        particleScreen_ = screen;
+        screenParticleTimer_ = 0.0f;
+        screenParticleStep_ = 0;
+    }
+    if (screen != GameFlowState::Title && screen != GameFlowState::Clear &&
+        screen != GameFlowState::GameOver) return;
+    const Camera* camera = object3dCommon_ ? object3dCommon_->GetDefaultCamera() : nullptr;
+    if (!camera) return;
+    screenParticleTimer_ -= deltaTime;
+    if (screenParticleTimer_ > 0.0f) return;
+    const Vector3 eye = camera->GetTranslate();
+    const float side = screenParticleStep_ % 2 == 0 ? -1.0f : 1.0f;
+    if (screen == GameFlowState::Title) {
+        const float x = 3.0f + 0.45f * static_cast<float>(screenParticleStep_ % 4);
+        EmitParticleBurst("title_glint.obj", {eye.x + side * x, eye.y - 2.0f, eye.z + 21.0f},
+            {0.30f, 0.78f, 1.0f, 1.0f}, 3, 0.65f, 0.075f, 0.85f, 1.2f);
+        screenParticleTimer_ = 0.8f;
+    } else if (screen == GameFlowState::Clear && screenParticleStep_ < 4) {
+        EmitParticleBurst("clear_confetti.obj", {eye.x + side * 4.1f, eye.y - 1.6f, eye.z + 21.0f},
+            {1.0f, 0.69f, 0.18f, 1.0f}, 10, 2.0f, 0.11f, 1.65f, 1.15f);
+        screenParticleTimer_ = 0.24f;
+    } else if (screen == GameFlowState::GameOver && screenParticleStep_ < 2) {
+        EmitParticleBurst("defeat_shard.obj", {eye.x + side * 3.6f, eye.y + 0.8f, eye.z + 21.0f},
+            {0.88f, 0.23f, 0.28f, 1.0f}, 9, 1.4f, 0.10f, -0.25f, 1.05f);
+        screenParticleTimer_ = 0.18f;
+    } else {
+        return;
+    }
+    ++screenParticleStep_;
+}
+
+void StageEditor::EmitParticleBurst(const char* asset, Vector3 origin, Vector4 color, int count,
+    float speed, float scale, float upwardBias, float lifetime) {
+    Model* model = ModelManager::Find(std::string(kActionParticleDirectory) + "/" + asset);
+    if (!object3dCommon_ || !model) return;
+    const std::string_view effect(asset);
+    const bool dust = effect == "landing_dust.obj";
+    const bool jump = effect == "jump_streak.obj";
+    const bool checkpoint = effect == "checkpoint_light.obj";
+    const bool fallingChip = effect == "floor_chip.obj" && upwardBias < 0.0f;
+    const bool streak = effect == "dash_streak.obj" || effect == "spring_streak.obj" || jump || checkpoint;
+    const size_t maxParticles = effect == "goal_firework.obj" ? 120 : 64;
+    for (int i = 0; i < count && titleStartParticles_.size() < maxParticles; ++i) {
+        const float angle = 2.0f * kPi * static_cast<float>(i) / static_cast<float>(count);
+        TitleStartParticle particle{};
+        particle.object = std::make_unique<Object3d>();
+        particle.object->Initialize(object3dCommon_);
+        particle.object->SetModel(model);
+        particle.object->SetEnableLighting(false);
+        particle.object->SetEnvironmentTexture(environmentTexture_);
+        particle.object->SetEnvironmentCoefficient(0.0f);
+        particle.position = origin;
+        if (dust || jump) {
+            // 足元の一点に粒が重ならないよう、発生時点から左右に並べる。
+            const float spread = 2.0f * static_cast<float>(i) / static_cast<float>(count - 1) - 1.0f;
+            particle.position.x += spread * (dust ? 0.43f : 0.28f);
+            if (jump) particle.position.y += (1.0f - std::abs(spread)) * 0.15f;
+        }
+        particle.velocity = {std::cos(angle) * speed,
+            std::sin(angle) * speed + upwardBias, -0.15f};
+        if (fallingChip) {
+            particle.position.x += std::cos(angle) * 0.32f;
+            particle.velocity.y = upwardBias - std::abs(std::sin(angle)) * speed;
+        }
+        if (checkpoint) {
+            const float lane = static_cast<float>(i % 3 - 1);
+            const float row = static_cast<float>(i / 3);
+            particle.position.x += lane * 0.23f;
+            particle.position.y += row * 0.15f;
+            particle.velocity = {lane * speed, upwardBias + row * 0.36f, 0.0f};
+        }
+        if (dust) {
+            // 早い段階で床に埋まらない程度にだけ持ち上げる。
+            particle.velocity.y = 0.20f + 0.12f * std::abs(std::sin(angle));
+            particle.velocity.x = (i < count / 2 ? -1.0f : 1.0f) *
+                speed * (0.65f + 0.15f * static_cast<float>(i % 3));
+        }
+        particle.color = color;
+        if (checkpoint && i % 3 == 1) particle.color = {0.77f, 1.0f, 1.0f, 1.0f};
+        if (!dust && !streak && i % 3 == 0) particle.color = {1.0f, 0.96f, 0.86f, 1.0f};
+        particle.baseScale = scale * (0.8f + 0.15f * static_cast<float>(i % 3));
+        particle.lifetime = lifetime * (0.8f + 0.1f * static_cast<float>(i % 3));
+        if (dust || jump) particle.fadeDelay = 0.12f;
+        particle.rotationSpeed = streak || dust ? 0.0f : 3.0f + static_cast<float>(i % 5);
+        particle.object->SetPosition(particle.position);
+        particle.object->SetScale({particle.baseScale, particle.baseScale, particle.baseScale});
+        particle.object->SetColor(particle.color);
+        particle.object->Update();
+        titleStartParticles_.push_back(std::move(particle));
+    }
+}
+
 void StageEditor::UpdateTitleStartParticles(float deltaTime) {
     for (auto& particle : titleStartParticles_) {
         particle.age += deltaTime;
@@ -1149,20 +1395,17 @@ void StageEditor::UpdateTitleStartParticles(float deltaTime) {
         particle.position.z += particle.velocity.z * deltaTime;
 
         const float progress = std::clamp(
-            particle.age / particle.lifetime,
+            (particle.age - particle.fadeDelay) / (particle.lifetime - particle.fadeDelay),
             0.0f,
             1.0f
         );
-        const float scale = particle.baseScale * (1.0f - progress * 0.65f);
         Vector4 color = particle.color;
         color.w = 1.0f - progress;
 
         particle.object->SetPosition(particle.position);
-        particle.object->SetRotation({
-            particle.age * particle.rotationSpeed,
-            particle.age * particle.rotationSpeed * 0.7f,
-            particle.age * particle.rotationSpeed * 0.4f
-        });
+        const float spin = particle.age * particle.rotationSpeed;
+        particle.object->SetRotation({spin, spin * 0.7f, spin * 0.4f});
+        const float scale = particle.baseScale * (1.0f - progress * 0.65f);
         particle.object->SetScale({scale, scale, scale});
         particle.object->SetColor(color);
         particle.object->Update();
@@ -1219,7 +1462,15 @@ void StageEditor::UpdateGoalPreviewEffect() {
         if(placements_[i].itemId!=17 || !objects_[i]) continue;
         Object3d* goal=objects_[i].get();
         const Vector3 visualScale = GetPlacementModelScale(placements_[i]);
-        if(highlight){
+        if (mode_ == Mode::GamePlay && gameFlowState_ == GameFlowState::Playing &&
+            goalReached_ && goalFireworkPlacement_ == i) {
+            const float flash = std::clamp(1.0f - goalFireworkTime_ / 0.32f, 0.0f, 1.0f);
+            const float scale = 1.0f + flash * 0.17f;
+            goal->SetColor({1.0f, 0.90f + flash * 0.10f, 0.58f + flash * 0.42f, 1.0f});
+            goal->SetScale({visualScale.x * scale, visualScale.y * scale, visualScale.z * scale});
+            goal->SetEnableLighting(false);
+            goal->SetEnvironmentCoefficient(0.0f);
+        } else if(highlight){
             // ライトの影響を一時的に外して鮮やかな黄色を保ち、わずかな拡縮で発光感を出す。
             const float scale=1.08f+pulse*0.10f;
             goal->SetColor({1.0f,1.0f,0.38f,1.0f});
@@ -1241,6 +1492,138 @@ void StageEditor::UpdateGoalPreviewEffect() {
 
 // 処理概要: 更新済みの状態を使用して、担当する表示またはデバッグUIを描画する。
 // 注意事項: GPUリソースと描画パイプラインが初期化済みであることを前提とする。
+void StageEditor::UpdateStageLockVisual(const Vector3& eye) {
+    if (stageTwoUnlocked_ && stageTwoUnlockTime_ <= 0.0f) return;
+    const float progress = 1.0f - stageTwoUnlockTime_ / kStageUnlockDuration;
+    const bool reveal = stageTwoUnlockTime_ > 0.0f;
+    const float split = reveal ? std::clamp((progress - 0.43f) / 0.48f, 0.0f, 1.0f) : 0.0f;
+    const float open = reveal ? std::clamp((progress - 0.16f) / 0.27f, 0.0f, 1.0f) : 0.0f;
+    const float shake = reveal ? std::sin(progress * 132.0f) * open * (1.0f - split) * 0.055f : 0.0f;
+    const float alpha = 1.0f - split;
+    for (size_t i = 0; i < stageLockLinks_.size(); ++i) {
+        const int slot = static_cast<int>(i % 13) - 6;
+        const float slope = i < 13 ? -0.34f : 0.34f;
+        const float sign = slot < 0 ? -1.0f : 1.0f;
+        const float offset = 0.255f * slot;
+        auto& link = stageLockLinks_[i];
+        link->SetPosition({eye.x + 3.55f + offset + shake + sign * split * (1.0f + std::abs(slot)*0.12f),
+            eye.y + 0.35f + offset*slope + 0.25f*split - 1.8f*split*split,
+            eye.z + (i < 13 ? 20.96f : 20.78f)});
+        link->SetRotation({(slot % 2 == 0 ? 0.15f : 0.85f) + split * 2.2f,
+            split * sign * 2.0f, std::atan(slope) + sign * split * 4.0f});
+        link->SetColor({1.0f, 1.0f, 1.0f, alpha});
+        link->Update();
+    }
+    const Vector3 base{eye.x + 3.55f + shake, eye.y + 0.32f - 1.8f*split*split, eye.z + 20.43f};
+    if (stageLockBody_) {
+        stageLockBody_->SetPosition(base);
+        stageLockBody_->SetRotation({0.0f, -0.12f, -0.06f + split * 1.35f});
+        stageLockBody_->SetColor({1.0f, 0.96f, 0.90f, alpha});
+        stageLockBody_->Update();
+    }
+    if (stageLockShackle_) {
+        stageLockShackle_->SetPosition({base.x + open * 0.16f, base.y + open * 0.20f, base.z + 0.045f});
+        stageLockShackle_->SetRotation({0.0f, -0.12f, -0.06f - open * 0.64f + split * 1.35f});
+        stageLockShackle_->SetColor({1.0f, 1.0f, 1.0f, alpha});
+        stageLockShackle_->Update();
+    }
+}
+
+void StageEditor::UpdateGimmickGuideTextOutline(size_t slot, Object3d& label, float width) {
+    const auto& transform = label.GetTransform();
+    for (size_t i = 0; i < kGuideOutlineDirections; ++i) {
+        auto& outline = gimmickGuideTextOutlineObjects_[slot * kGuideOutlineDirections + i];
+        const float angle = 2.0f * kPi * static_cast<float>(i) / kGuideOutlineDirections;
+        if (outline->GetModel() != label.GetModel()) outline->SetModel(label.GetModel());
+        outline->SetRotation(transform.rotate);
+        // Shift copies behind the face and expand in screen-plane directions, without deforming glyph counters.
+        outline->SetScale({transform.scale.x, transform.scale.y * 0.42f, transform.scale.z});
+        outline->SetPosition({transform.translate.x + std::cos(angle) * width,
+            transform.translate.y + std::sin(angle) * width, transform.translate.z + 0.005f});
+        outline->Update();
+    }
+}
+
+void StageEditor::DrawGimmickGuideText(size_t slot, Object3d& label) {
+    for (size_t i = 0; i < kGuideOutlineDirections; ++i) {
+        gimmickGuideTextOutlineObjects_[slot * kGuideOutlineDirections + i]->Draw();
+    }
+    label.Draw();
+}
+
+void StageEditor::UpdateTitleDiorama(float deltaTime) {
+    if (mode_ != Mode::GamePlay || gameFlowState_ != GameFlowState::Title) {
+        titleDioramaTime_ = 0.0f;
+        return;
+    }
+    const Camera* camera = object3dCommon_ ? object3dCommon_->GetDefaultCamera() : nullptr;
+    if (!camera || !titleDioramaRunner_ || !titleDioramaGate_ || !titleDioramaJet_) return;
+    const Vector3 eye = camera->GetTranslate();
+    titleDioramaTime_ = std::fmod(titleDioramaTime_ + deltaTime, 6.0f);
+    const bool returning = titleDioramaTime_ >= 3.0f;
+    const float direction = returning ? -1.0f : 1.0f;
+    const float t = titleDioramaTime_ - (returning ? 3.0f : 0.0f);
+    const float board = std::clamp((t - 0.20f) / 0.85f, 0.0f, 1.0f);
+    const float arc = std::clamp((t - 1.05f) / 0.68f, 0.0f, 1.0f);
+    const float exit = std::clamp((t - 1.73f) / 0.92f, 0.0f, 1.0f);
+    const bool airborne = t >= 1.05f && t < 1.73f;
+    const bool walking = (board > 0.0f && board < 1.0f) || (exit > 0.0f && exit < 1.0f);
+    const float runnerX = direction * (-4.0f + 2.53f*board + 2.94f*arc + 2.53f*exit);
+    const float jumpY = 0.98f * 4.0f * arc * (1.0f - arc);
+    const float fade = startTransitionActive_
+        ? 1.0f - std::clamp(startTransitionTimer_ / 0.55f, 0.0f, 1.0f) : 1.0f;
+    for (size_t i = 0; i < titleDioramaTiles_.size(); ++i) {
+        const float side = i < 5 ? -1.0f : 1.0f;
+        const float offset = 1.33f + static_cast<float>(i % 5) * 0.90f;
+        auto& tile = titleDioramaTiles_[i];
+        tile->SetPosition({eye.x + side*offset, eye.y - 1.39f, eye.z + 22.6f});
+        tile->SetScale({0.45f, 0.78f, 1.35f});
+        const float landing = side == direction ? std::clamp(1.0f - (t-1.73f) / 0.26f, 0.0f, 1.0f) : 0.0f;
+        const float flash = t >= 1.73f && i%5 < 2 ? landing : 0.0f;
+        tile->SetColor({0.63f + flash*0.35f, 0.87f + flash*0.13f, 1.0f, fade});
+        tile->Update();
+    }
+    const Vector3 gatePosition{eye.x + kTitleGateX, eye.y + kTitleGateY, eye.z + kTitleGateZ};
+    const Vector3 gateScale{1.25f, 1.1f, 0.92f};
+    titleDioramaGate_->SetPosition(gatePosition);
+    titleDioramaGate_->SetScale(gateScale);
+    titleDioramaGate_->SetColor({0.88f, 0.96f, 1.0f, fade});
+    titleDioramaGate_->Update();
+    if (titleDioramaDoor_) {
+        const float tOpen = std::clamp(titleGateTransition_ / 0.40f, 0.0f, 1.0f);
+        const float opening = tOpen * tOpen * (3.0f - 2.0f * tOpen);
+        titleDioramaDoor_->SetPosition({gatePosition.x + 0.29f * gateScale.x,
+            gatePosition.y, gatePosition.z - 0.24f * gateScale.z});
+        titleDioramaDoor_->SetScale(gateScale);
+        titleDioramaDoor_->SetRotation({0.0f, opening * 1.58f, 0.0f});
+        titleDioramaDoor_->SetColor({0.88f, 0.96f, 1.0f, fade});
+        titleDioramaDoor_->Update();
+    }
+
+    Model* pose = playerIdleModel_;
+    if (airborne) pose = arc < 0.32f ? playerJumpBoostModel_ : (arc < 0.63f ? playerJumpMidModel_ : playerFallModel_);
+    else if (t >= 1.73f && t < 1.83f) pose = playerLandModel_;
+    else if (walking) {
+        const int frame = static_cast<int>(std::abs(runnerX) * 10.0f) % kPlayerWalkPoseCount;
+        pose = playerWalkModels_[returning ? frame : kPlayerWalkPoseCount - 1 - frame];
+    }
+    if (pose && pose != titleDioramaRunner_->GetModel()) titleDioramaRunner_->SetModel(pose);
+    const float runnerY = eye.y - 0.70f + jumpY;
+    titleDioramaRunner_->SetPosition({eye.x + runnerX, runnerY, eye.z + 22.05f});
+    titleDioramaRunner_->SetRotation({0.0f, returning ? kPi : 0.0f, airborne ? -direction*0.11f : 0.0f});
+    titleDioramaRunner_->SetScale({1.17f, 1.17f, 1.17f});
+    titleDioramaRunner_->SetColor({1.0f, 1.0f, 1.0f, fade});
+    titleDioramaRunner_->Update();
+    titleDioramaJetVisible_ = airborne && arc < 0.32f;
+    if (titleDioramaJetVisible_) {
+        titleDioramaJet_->SetPosition({eye.x + runnerX - direction*0.62f, runnerY - 0.21f, eye.z + 21.98f});
+        titleDioramaJet_->SetRotation({0.0f, 0.0f, kPi - direction * 0.62f});
+        titleDioramaJet_->SetScale({0.28f, 0.56f - arc*0.60f, 0.24f});
+        titleDioramaJet_->SetColor({0.30f, 0.87f, 1.0f, fade * (1.0f - arc/0.32f)});
+        titleDioramaJet_->Update();
+    }
+}
+
 void StageEditor::Draw3D() {
     if (!active_) {
         return;
@@ -1269,11 +1652,19 @@ void StageEditor::Draw3D() {
         for (size_t i = 0; i < objects_.size(); ++i) {
             // Player Start is an editor marker, not a runtime object.
             if (mode_ == Mode::GamePlay &&
-                (i >= placements_.size() || placements_[i].itemId == 25 || !IsRuntimePlacementActive(i))) continue;
+                (i >= placements_.size() || placements_[i].itemId == 25 ||
+                    (!IsRuntimePlacementActive(i) &&
+                        !(placements_[i].itemId == 28 && i < runtimeFallingFloors_.size() &&
+                          runtimeFallingFloors_[i] &&
+                          runtimeFallingFloors_[i]->GetPhase() == FallingFloorPhase::Restoring)))) continue;
             if (objects_[i]) objects_[i]->Draw();
         }
 
+        if (goalDoorObject_ && goalReached_ && gameFlowState_ == GameFlowState::Playing) {
+            goalDoorObject_->Draw();
+        }
         if (playerObject_ && mode_ == Mode::GamePlay && !respawnEffectActive_ &&
+            (!goalReached_ || goalFireworkTime_ < 1.42f) &&
             gameFlowState_ != GameFlowState::GameOver) {
             playerObject_->Draw();
         }
@@ -1286,7 +1677,7 @@ void StageEditor::Draw3D() {
         }
         if (mode_ == Mode::GamePlay && respawnEffectActive_) {
             for (auto& block : respawnEffectBlocks_) {
-                if (block.object) block.object->Draw();
+                if (block.object) block.object->DrawParticle();
             }
         }
     }
@@ -1316,7 +1707,7 @@ void StageEditor::Draw3D() {
 #ifdef PLAYER_RELEASE
     if (mode_ == Mode::GamePlay && gameFlowState_ == GameFlowState::Title) {
         for (auto& block : titleAmbientBlocks_) {
-            if (block.object) block.object->Draw();
+            if (block.object) block.object->DrawParticle();
         }
     }
 #endif
@@ -1335,12 +1726,24 @@ void StageEditor::Draw3D() {
     }
     if (titlePromptObject_ && mode_ == Mode::GamePlay &&
         gameFlowState_ == GameFlowState::Title) {
-        titlePromptObject_->Draw();
+        if (!startTransitionActive_ || startTransitionTimer_ < 0.55f) {
+            for (auto& tile : titleDioramaTiles_) tile->Draw();
+            if (titleDioramaGate_) titleDioramaGate_->Draw();
+            if (titleDioramaDoor_) titleDioramaDoor_->Draw();
+            if (titleDioramaRunner_) titleDioramaRunner_->Draw();
+            if (titleDioramaJetVisible_ && titleDioramaJet_) titleDioramaJet_->DrawParticle();
+        }
+        if (titleGateTransition_ == 0.0f) titlePromptObject_->Draw();
     }
     if (mode_ == Mode::GamePlay &&
         gameFlowState_ == GameFlowState::StageSelect) {
         if (stageSelectStage1Object_) stageSelectStage1Object_->Draw();
         if (stageSelectStage2Object_) stageSelectStage2Object_->Draw();
+        if (!stageTwoUnlocked_ || stageTwoUnlockTime_ > kStageUnlockDuration * 0.09f) {
+            for (auto& link : stageLockLinks_) link->Draw();
+            if (stageLockShackle_) stageLockShackle_->Draw();
+            if (stageLockBody_) stageLockBody_->Draw();
+        }
     }
     if (mode_ == Mode::GamePlay && gameFlowState_ == GameFlowState::Pause) {
         if (pauseRestartObject_) pauseRestartObject_->Draw();
@@ -1362,17 +1765,17 @@ void StageEditor::Draw3D() {
         for (const int visibleCategory : visibleCategories) {
             const size_t categoryIndex = static_cast<size_t>(visibleCategory);
             if (gimmickGuideCategoryObjects_[categoryIndex]) {
-                gimmickGuideCategoryObjects_[categoryIndex]->Draw();
+                DrawGimmickGuideText(categoryIndex, *gimmickGuideCategoryObjects_[categoryIndex]);
             }
         }
         if (gimmickGuideIconObjects_[selectedIndex]) {
             gimmickGuideIconObjects_[selectedIndex]->Draw();
         }
         if (gimmickGuideTextObjects_[selectedIndex]) {
-            gimmickGuideTextObjects_[selectedIndex]->Draw();
+            DrawGimmickGuideText(kGuideNameOutlineSlot, *gimmickGuideTextObjects_[selectedIndex]);
         }
         if (gimmickGuideTextObjects_[8 + selectedIndex]) {
-            gimmickGuideTextObjects_[8 + selectedIndex]->Draw();
+            DrawGimmickGuideText(kGuideDetailOutlineSlot, *gimmickGuideTextObjects_[8 + selectedIndex]);
         }
         for (int slot = 0; slot < itemCount; ++slot) {
             const size_t index = static_cast<size_t>(categoryEntries[slot]);
@@ -1405,7 +1808,7 @@ void StageEditor::Draw3D() {
     }
     for (auto& particle : titleStartParticles_) {
         if (particle.object) {
-            particle.object->Draw();
+            particle.object->DrawParticle();
         }
     }
 }
@@ -1442,7 +1845,7 @@ void StageEditor::Draw() {
             playerGrounded_ ? " (grounded)" : "");
         ImGui::Text("Stars: %d  Bubbles: %d  Keys: %d",collectedStars_,collectedBubbles_,keyCount_);
         if(gameFlowState_==GameFlowState::Title) ImGui::TextColored({0.25f,0.75f,1.0f,1.0f},"TITLE: press Enter / gamepad A to start");
-        if(goalReached_) ImGui::TextColored({0.2f,1.0f,0.35f,1.0f},"GOAL CLEAR!");
+        if(goalReached_) ImGui::TextColored({0.2f,1.0f,0.35f,1.0f},"COURSE CLEAR!");
         ImGui::Text("Placed objects: %d",static_cast<int>(placements_.size()));
     }
     ImGui::Separator(); ImGui::TextWrapped("%s",status_.c_str());
@@ -1586,7 +1989,38 @@ void StageEditor::DrawGameView(float x,float y,float width,float height) {
             IM_COL32(7, 14, 38, 118), IM_COL32(16, 20, 58, 118),
             IM_COL32(35, 18, 67, 132), IM_COL32(8, 14, 35, 132));
 
-        // 選択肢以外の説明・カード・アイコンは置かず、3DのSTAGE 1 / STAGE 2だけを見せる。
+        // 投影した3D文字の中心を基準に、金属の鎖と錠を手前へ描く。
+        const bool revealing = stageTwoUnlockTime_ > 0.0f;
+        const float reveal = 1.0f - stageTwoUnlockTime_ / kStageUnlockDuration;
+        const float unit = (std::max)(0.45f, (std::min)(width / 1280.0f, height / 720.0f));
+        float cx = x + width * 0.69f;
+        float cy = y + height * 0.47f;
+        if (const Camera* camera = object3dCommon_ ? object3dCommon_->GetDefaultCamera() : nullptr) {
+            const Vector3 eye = camera->GetTranslate();
+            const Vector4 clip = TransformPoint4({eye.x + 3.55f, eye.y + 0.35f, eye.z + 21.65f, 1.0f},
+                camera->GetViewProjectionMatrix());
+            if (clip.w > 0.001f) {
+                cx = x + (0.5f + 0.5f * clip.x / clip.w) * width;
+                cy = y + (0.5f - 0.5f * clip.y / clip.w) * height;
+            }
+        }
+        if (!stageTwoUnlocked_ || revealing) {
+            const auto at = [&](float px, float py) { return ImVec2{cx + px*unit, cy + py*unit}; };
+            const auto faded = [](float t) { return static_cast<int>(255.0f * (1.0f - t)); };
+            if (revealing && reveal >= 0.40f) {
+                const float flash = std::clamp((reveal - 0.40f)/0.58f, 0.0f, 1.0f);
+                const int shine = faded(flash);
+                draw->AddCircle(at(0,0), (20+154*flash)*unit, IM_COL32(255,220,111,shine), 48, (5-3*flash)*unit);
+                draw->AddCircle(at(0,0), (10+94*flash)*unit, IM_COL32(133,240,255,shine), 40, 2*unit);
+                for (int i = 0; i < 24; ++i) {
+                    const float angle = i*(2*kPi/24) + 0.13f;
+                    const float radius = 24 + flash*(70 + i%4*21);
+                    const float c = std::cos(angle), s = std::sin(angle);
+                    draw->AddLine(at(c*radius,s*radius), at(c*(radius+16),s*(radius+16)),
+                        i%3 == 0 ? IM_COL32(164,245,255,shine) : IM_COL32(255,220,105,shine), 3*unit);
+                }
+            }
+        }
 #endif
     } else if (gameFlowState_ == GameFlowState::GimmickGuide) {
         const std::vector<int> visibleCategories = GetVisibleGimmickGuideCategories();
@@ -1631,10 +2065,13 @@ void StageEditor::DrawGameView(float x,float y,float width,float height) {
         const float categorySeparatorY = y + height * 0.280f;
         // サムネイルモデルより上へ置き、モデルの中央を横切らないようにする。
         const float thumbnailSeparatorY = y + height * 0.655f;
+        const ImU32 focusColor = IM_COL32(255, 205, 68, 230);
         draw->AddLine({contentLeft, categorySeparatorY},
-            {contentRight, categorySeparatorY}, separatorColor, 2.0f);
+            {contentRight, categorySeparatorY},
+            gimmickGuideCategoryFocused_ ? focusColor : separatorColor, 2.0f);
         draw->AddLine({contentLeft, thumbnailSeparatorY},
-            {contentRight, thumbnailSeparatorY}, separatorColor, 2.0f);
+            {contentRight, thumbnailSeparatorY},
+            gimmickGuideCategoryFocused_ ? separatorColor : focusColor, 2.0f);
 
         // 下部の3Dサムネイルと対応する選択位置を、細い金色の下線で示す。
         const float thumbnailSpacing = width * 0.18f;
@@ -1656,7 +2093,8 @@ void StageEditor::DrawGameView(float x,float y,float width,float height) {
             selectedLocalEntry + 1, itemCount);
         centeredText(guidePage, x + width * 0.5f, y + height - 91.0f,
             IM_COL32(210, 235, 245, 225));
-        centeredText("W / S : CATEGORY   A / D : TYPE", x + width * 0.5f - 155.0f,
+        centeredText("Q / R : CATEGORY   A / D : TYPE",
+            x + width * 0.5f - 155.0f,
             y + height - 52.0f, IM_COL32(151, 220, 238, 235));
         centeredText(gimmickGuideFromPlaying_ ? "TAB / ESC : CLOSE" : "ENTER : START   ESC : BACK",
             x + width * 0.5f + 115.0f, y + height - 52.0f,
@@ -1919,7 +2357,49 @@ void StageEditor::DrawGameView(float x,float y,float width,float height) {
         drawMovementKey("A", {centerX - horizontalOffset, topY}, 17.0f, movementKeyA_);
         drawMovementKey("D", {centerX + horizontalOffset, topY}, 17.0f, movementKeyD_);
         drawMovementKey("SPACE", {centerX, topY + rowStep}, 39.0f, movementKeySpace_);
+        draw->AddText({centerX - 50.0f, topY + rowStep + 25.0f},
+            IM_COL32(205, 239, 255, 235), "AIR DASH: SHIFT / RB");
     }
+
+#ifdef PLAYER_RELEASE
+    if (titleGateTransition_ > 0.0f) {
+        const float time = titleGateTransition_;
+        const auto ease = [](float value) {
+            const float t = std::clamp(value, 0.0f, 1.0f);
+            return t * t * (3.0f - 2.0f * t);
+        };
+        draw->PushClipRect({x, y}, {x + width, y + height}, true);
+        if (gameFlowState_ == GameFlowState::Title) {
+            if (const Camera* camera = object3dCommon_ ? object3dCommon_->GetDefaultCamera() : nullptr) {
+                const Vector3 eye = camera->GetTranslate();
+                const Vector4 clip = TransformPoint4(
+                    {eye.x + kTitleGateX - 0.10f, eye.y + kTitleGateY + 0.17f,
+                        eye.z + kTitleGateZ - 0.24f, 1.0f}, camera->GetViewProjectionMatrix());
+                if (clip.w > 0.001f) {
+                    const ImVec2 center{x + (0.5f + 0.5f * clip.x / clip.w) * width,
+                        y + (0.5f - 0.5f * clip.y / clip.w) * height};
+                    const float energy = ease((time - 0.08f) / 0.23f);
+                    const float radius = height * (0.019f + 0.18f * ease(time / 0.70f));
+                    for (int i = 10; i >= 1; --i) {
+                        const float step = i / 10.0f;
+                        draw->AddCircleFilled(center, radius * step,
+                            IM_COL32(105, 222, 255, static_cast<int>(energy * (9.0f + 16.0f * (1.0f - step)))), 48);
+                    }
+                    const float core = height * (0.009f + 0.020f * energy);
+                    draw->AddQuadFilled({center.x, center.y - core * 1.65f},
+                        {center.x + core, center.y}, {center.x, center.y + core * 1.65f},
+                        {center.x - core, center.y}, IM_COL32(240, 253, 255, static_cast<int>(225.0f * energy)));
+                }
+            }
+        }
+        const float veil = time < kTitleGateSwitchTime
+            ? ease((time - 0.51f) / (kTitleGateSwitchTime - 0.51f))
+            : 1.0f - ease((time - kTitleGateSwitchTime) / (kTitleGateEndTime - kTitleGateSwitchTime));
+        draw->AddRectFilled({x, y}, {x + width, y + height},
+            IM_COL32(222, 246, 255, static_cast<int>(255.0f * veil)));
+        draw->PopClipRect();
+    }
+#endif
 
     // 小型ブロックが画面奥から飛来して一枚の壁を組み上げ、完全に隠れた瞬間に
     // ステージへ切り替える。後半は壁を奥へ崩し、隙間からプレイ画面を公開する。
@@ -2259,6 +2739,7 @@ void StageEditor::SetMode(Mode mode){
 // 注意事項: 描画前に呼び出し、前フレームの状態との順序を保つ。
 void StageEditor::UpdateGameFlow(Input* input) {
     if (!input) return;
+    if (gameFlowState_ == GameFlowState::Playing && goalReached_) return;
     constexpr float deltaTime = 1.0f / 60.0f;
     constexpr float startTransitionDuration = kStartTransitionDuration;
     // 壁が完成してロードブロックが全点灯した瞬間にステージへ切り替える。
@@ -2275,22 +2756,27 @@ void StageEditor::UpdateGameFlow(Input* input) {
         int categorySlot = categoryIt == visibleCategories.end() ? 0 :
             static_cast<int>(std::distance(visibleCategories.begin(), categoryIt));
         selectedGimmickGuideCategory_ = visibleCategories[categorySlot];
-        const bool previousCategory = input->TriggerKey(DIK_W) ||
-            input->TriggerKey(DIK_UP) ||
+        const bool focusCategory = input->TriggerKey(DIK_UP) ||
             input->TriggerGamepadButton(XINPUT_GAMEPAD_DPAD_UP);
-        const bool nextCategory = input->TriggerKey(DIK_S) ||
-            input->TriggerKey(DIK_DOWN) ||
+        const bool focusEntry = input->TriggerKey(DIK_DOWN) ||
             input->TriggerGamepadButton(XINPUT_GAMEPAD_DPAD_DOWN);
-        if (previousCategory) {
-            categorySlot = (categorySlot + static_cast<int>(visibleCategories.size()) - 1) %
-                static_cast<int>(visibleCategories.size());
-            selectedGimmickGuideCategory_ = visibleCategories[categorySlot];
-            selectedGimmickGuideEntry_ =
-                GetGimmickGuideEntriesForCategory(selectedGimmickGuideCategory_).front();
-            gimmickGuidePulseTimer_ = 0.0f;
-        }
-        if (nextCategory) {
-            categorySlot = (categorySlot + 1) % static_cast<int>(visibleCategories.size());
+        if (focusCategory != focusEntry) gimmickGuideCategoryFocused_ = focusCategory;
+        const bool left = input->TriggerKey(DIK_LEFT) ||
+            input->TriggerGamepadButton(XINPUT_GAMEPAD_DPAD_LEFT);
+        const bool right = input->TriggerKey(DIK_RIGHT) ||
+            input->TriggerGamepadButton(XINPUT_GAMEPAD_DPAD_RIGHT);
+        const int move = static_cast<int>(right) - static_cast<int>(left);
+        const int categoryShortcut = static_cast<int>(input->TriggerKey(DIK_R)) -
+            static_cast<int>(input->TriggerKey(DIK_Q));
+        const int entryShortcut = static_cast<int>(input->TriggerKey(DIK_D)) -
+            static_cast<int>(input->TriggerKey(DIK_A));
+        if (categoryShortcut != 0) gimmickGuideCategoryFocused_ = true;
+        else if (entryShortcut != 0) gimmickGuideCategoryFocused_ = false;
+        const int categoryMove = categoryShortcut != 0 ? categoryShortcut : move;
+        const int entryMove = entryShortcut != 0 ? entryShortcut : move;
+        const int categoryCount = static_cast<int>(visibleCategories.size());
+        if (gimmickGuideCategoryFocused_ && categoryMove != 0 && categoryCount > 1) {
+            categorySlot = (categorySlot + categoryMove + categoryCount) % categoryCount;
             selectedGimmickGuideCategory_ = visibleCategories[categorySlot];
             selectedGimmickGuideEntry_ =
                 GetGimmickGuideEntriesForCategory(selectedGimmickGuideCategory_).front();
@@ -2304,19 +2790,8 @@ void StageEditor::UpdateGameFlow(Input* input) {
             selectedGimmickGuideEntry_);
         int localEntry = entryIt == categoryEntries.end() ? 0 :
             static_cast<int>(std::distance(categoryEntries.begin(), entryIt));
-        const bool previousEntry = input->TriggerKey(DIK_A) ||
-            input->TriggerKey(DIK_LEFT) ||
-            input->TriggerGamepadButton(XINPUT_GAMEPAD_DPAD_LEFT);
-        const bool nextEntry = input->TriggerKey(DIK_D) ||
-            input->TriggerKey(DIK_RIGHT) ||
-            input->TriggerGamepadButton(XINPUT_GAMEPAD_DPAD_RIGHT);
-        if (previousEntry) {
-            localEntry = (localEntry + categoryItemCount - 1) % categoryItemCount;
-            selectedGimmickGuideEntry_ = categoryEntries[localEntry];
-            gimmickGuidePulseTimer_ = 0.0f;
-        }
-        if (nextEntry) {
-            localEntry = (localEntry + 1) % categoryItemCount;
+        if (!gimmickGuideCategoryFocused_ && entryMove != 0 && categoryItemCount > 1) {
+            localEntry = (localEntry + entryMove + categoryItemCount) % categoryItemCount;
             selectedGimmickGuideEntry_ = categoryEntries[localEntry];
             gimmickGuidePulseTimer_ = 0.0f;
         }
@@ -2345,6 +2820,7 @@ void StageEditor::UpdateGameFlow(Input* input) {
 
     if (gameFlowState_ == GameFlowState::Playing && input->TriggerKey(DIK_TAB)) {
         gimmickGuideFromPlaying_ = true;
+        gimmickGuideCategoryFocused_ = true;
         selectedGimmickGuideCategory_ = 0;
         selectedGimmickGuideEntry_ = 0;
         gimmickGuidePulseTimer_ = 0.0f;
@@ -2443,7 +2919,28 @@ void StageEditor::UpdateGameFlow(Input* input) {
     }
 
 #ifdef PLAYER_RELEASE
+    if (titleGateTransition_ > 0.0f) {
+        const float previous = titleGateTransition_;
+        titleGateTransition_ += deltaTime;
+        if (previous < kTitleGateBurstTime && titleGateTransition_ >= kTitleGateBurstTime) {
+            EmitTitleStartParticles(true);
+        }
+        if (previous < kTitleGateSwitchTime && titleGateTransition_ >= kTitleGateSwitchTime) {
+            gameFlowState_ = GameFlowState::StageSelect;
+            stageSelectPulseTimer_ = 0.0f;
+            titleStartParticles_.clear();
+            status_ = "Stage select opened";
+        }
+        if (titleGateTransition_ >= kTitleGateEndTime) titleGateTransition_ = 0.0f;
+        return;
+    }
     if (gameFlowState_ == GameFlowState::StageSelect) {
+        if (stageTwoUnlockTime_ > 0.0f) {
+            stageTwoUnlockTime_ = (std::max)(0.0f, stageTwoUnlockTime_ - deltaTime);
+            if (stageTwoUnlockTime_ == 0.0f) selectedReleaseStage_ = 1;
+            return;
+        }
+        if (!stageTwoUnlocked_) selectedReleaseStage_ = 0;
         const bool selectLeft = input->TriggerKey(DIK_A) ||
             input->TriggerKey(DIK_LEFT) ||
             input->TriggerGamepadButton(XINPUT_GAMEPAD_DPAD_LEFT);
@@ -2451,7 +2948,7 @@ void StageEditor::UpdateGameFlow(Input* input) {
             input->TriggerKey(DIK_RIGHT) ||
             input->TriggerGamepadButton(XINPUT_GAMEPAD_DPAD_RIGHT);
         if (selectLeft) selectedReleaseStage_ = 0;
-        if (selectRight) selectedReleaseStage_ = 1;
+        if (selectRight && stageTwoUnlocked_) selectedReleaseStage_ = 1;
 
         const bool selectAccept = input->TriggerKey(DIK_RETURN) ||
             input->TriggerKey(DIK_SPACE) ||
@@ -2462,6 +2959,7 @@ void StageEditor::UpdateGameFlow(Input* input) {
                 // ロード後に登場ギミックを確認し、決定後に従来の遷移へ進む。
                 gameFlowState_ = GameFlowState::GimmickGuide;
                 gimmickGuideFromPlaying_ = false;
+                gimmickGuideCategoryFocused_ = true;
                 selectedGimmickGuideCategory_ = 0;
                 selectedGimmickGuideEntry_ = 0;
                 gimmickGuidePulseTimer_ = 0.0f;
@@ -2554,9 +3052,8 @@ void StageEditor::UpdateGameFlow(Input* input) {
 #ifdef PLAYER_RELEASE
         if (accept) {
             selectedReleaseStage_ = 0;
-            gameFlowState_ = GameFlowState::StageSelect;
             titleStartParticles_.clear();
-            status_ = "Stage select opened";
+            titleGateTransition_ = 0.001f;
         }
 #else
         if (continueGame && hasSaveData_) {
@@ -2597,7 +3094,9 @@ void StageEditor::ResetPlayer() {
 // 処理概要: 担当する状態を再利用可能な初期値へ戻す。
 // 注意事項: リセット後も参照先とコンテナの整合性を保つ。
 void StageEditor::ResetRuntimeState() {
+    titleStartParticles_.clear();
     runtimeTime_ = 0.0f;
+    clearPlayFrames_ = 0;
     runtimeMessageTimer_ = 0.0f;
     doorCooldown_ = 0.0f;
     clearPresentation_.Reset();
@@ -2605,6 +3104,7 @@ void StageEditor::ResetRuntimeState() {
     gameOverExitActive_ = false;
     gameOverExitTimer_ = 0.0f;
     startTransitionTimer_ = 0.0f;
+    titleGateTransition_ = 0.0f;
     startTransitionActive_ = false;
     startTransitionContinue_ = false;
     introCameraTimer_ = 0.0f;
@@ -2645,6 +3145,14 @@ void StageEditor::ResetRuntimeState() {
     pSwitchActive_ = false;
     onOffActive_ = true;
     goalReached_ = false;
+    goalFireworkTime_ = 0.0f;
+    goalFireworkCue_ = 0;
+    goalFireworkPlacement_ = static_cast<size_t>(-1);
+    for (size_t i = 0; i < placements_.size() && i < objects_.size(); ++i) {
+        if (placements_[i].itemId == 17 && objects_[i]) {
+            objects_[i]->SetModel(ModelManager::Load("Resources/Goal/PrismBeacon", "prism_beacon.obj"));
+        }
+    }
     runtimeTileActive_.assign(tiles_.size(), 1);
     runtimePlacementActive_.assign(placements_.size(), 1);
     runtimePlacementTouching_.assign(placements_.size(), 0);
@@ -2686,6 +3194,20 @@ void StageEditor::ResetRuntimeState() {
 // 処理概要: StageEditorが担当する「RespawnPlayer」処理を実行する。
 // 注意事項: 呼び出し順序と所有データの整合性を保ちながら状態を更新する。
 void StageEditor::RespawnPlayer(bool damaged) {
+    if (playerObject_ && playerObject_->GetModel() != playerIdleModel_) {
+        playerObject_->SetModel(playerIdleModel_);
+    }
+    playerStepPhase_ = 0.0f;
+    playerLandingTime_ = 0.0f;
+    playerJumpBoostTime_ = 0.0f;
+    playerVerticalJump_ = false;
+    playerMotionBob_ = 0.0f;
+    playerMotionLean_ = 0.0f;
+    playerMotionStretch_ = 0.0f;
+    supportingFallingFloor_ = static_cast<size_t>(-1);
+    airDashUsed_ = false;
+    airDashFrames_ = 0;
+    airDashReadyFlash_ = 0.0f;
     playerPosition_ = playerRespawnPosition_;
     playerPosition_.z = 0.0f;
     playerVelocity_ = {};
@@ -2752,13 +3274,6 @@ void StageEditor::UpdateRespawnEffect(float deltaTime) {
         const float t = std::clamp(value, 0.0f, 1.0f);
         return t * t * (3.0f - 2.0f * t);
     };
-    const auto lerpVector = [](const Vector3& from, const Vector3& to, float t) {
-        return Vector3{
-            from.x + (to.x - from.x) * t,
-            from.y + (to.y - from.y) * t,
-            from.z + (to.z - from.z) * t};
-    };
-
     if (respawnEffectTimer_ >= collapseEnd) {
         // ブロックが消えた瞬間に復帰地点へカメラの追従先だけ移す。
         // プレイヤー本体は演出完了まで描画しない。
@@ -2769,57 +3284,43 @@ void StageEditor::UpdateRespawnEffect(float deltaTime) {
     for (size_t i = 0; i < respawnEffectBlocks_.size(); ++i) {
         auto& block = respawnEffectBlocks_[i];
         if (!block.object) continue;
+        Vector4 color = block.color;
         Vector3 position = respawnEffectOrigin_;
         float scale = 0.14f;
-        Vector4 color = block.color;
-
-        if (respawnEffectTimer_ < scatterEnd) {
-            const float progress = smoothStep(respawnEffectTimer_ / scatterEnd);
-            position.x += block.direction.x * progress * 0.90f;
-            position.y += block.direction.y * progress * 0.90f;
-            position.z += block.direction.z * progress;
-            scale *= 0.72f + progress * 0.28f;
-        } else if (respawnEffectTimer_ < collapseEnd) {
-            const float progress = smoothStep(
-                (respawnEffectTimer_ - scatterEnd) / (collapseEnd - scatterEnd));
-            Vector3 scattered = respawnEffectOrigin_;
-            scattered.x += block.direction.x * 0.90f;
-            scattered.y += block.direction.y * 0.90f;
-            scattered.z += block.direction.z;
-            position = lerpVector(scattered, respawnEffectOrigin_, progress);
-            scale *= 1.0f - progress * 0.92f;
-            color.w = 1.0f - progress;
+        if (respawnEffectTimer_ < collapseEnd) {
+            const bool scattering = respawnEffectTimer_ < scatterEnd;
+            const float progress = scattering
+                ? smoothStep(respawnEffectTimer_ / scatterEnd)
+                : smoothStep((respawnEffectTimer_ - scatterEnd) / (collapseEnd - scatterEnd));
+            const float spread = scattering ? progress : 1.0f - progress;
+            position.x += block.direction.x * spread * 0.90f;
+            position.y += block.direction.y * spread * 0.90f;
+            position.z += block.direction.z * spread;
+            scale *= scattering ? 0.72f + progress * 0.28f : 1.0f - progress * 0.92f;
+            if (!scattering) color.w = 1.0f - progress;
         } else if (respawnEffectTimer_ < assemblyEnd) {
             const float progress = smoothStep(
                 (respawnEffectTimer_ - collapseEnd) / (assemblyEnd - collapseEnd));
-            Vector3 start = playerRespawnPosition_;
-            start.x += block.assemblyOffset.x * 2.4f;
-            start.y += -1.35f - static_cast<float>(i % 3) * 0.12f;
-            Vector3 target = playerRespawnPosition_;
-            target.x += block.assemblyOffset.x;
-            target.y += block.assemblyOffset.y;
-            position = lerpVector(start, target, progress);
+            position = playerRespawnPosition_;
+            position.x += block.assemblyOffset.x * (2.4f - 1.4f * progress);
+            position.y += (-1.35f - static_cast<float>(i % 3) * 0.12f) * (1.0f - progress) +
+                block.assemblyOffset.y * progress;
             scale = 0.05f + progress * 0.10f;
             color = (i == respawnEffectBlocks_.size() - 1)
                 ? Vector4{1.0f, 0.72f, 0.20f, 1.0f}
                 : Vector4{0.35f + progress * 0.55f, 0.90f + progress * 0.08f, 1.0f, 1.0f};
         } else {
-            const float progress = smoothStep(
-                (respawnEffectTimer_ - assemblyEnd) /
+            const float progress = smoothStep((respawnEffectTimer_ - assemblyEnd) /
                 (kRespawnEffectDuration - assemblyEnd));
             position = playerRespawnPosition_;
             position.x += block.assemblyOffset.x * (1.0f - progress);
             position.y += block.assemblyOffset.y * (1.0f - progress);
             scale = 0.15f * (1.0f - progress);
-            color = {1.0f, 0.88f + progress * 0.12f, 0.55f + progress * 0.45f,
-                1.0f - progress};
+            color = {1.0f, 0.88f + progress * 0.12f, 0.55f + progress * 0.45f, 1.0f - progress};
         }
-
+        const float spin = respawnEffectTimer_ * block.rotationSpeed;
         block.object->SetPosition(position);
-        block.object->SetRotation({
-            respawnEffectTimer_ * block.rotationSpeed,
-            respawnEffectTimer_ * block.rotationSpeed * 0.7f,
-            respawnEffectTimer_ * block.rotationSpeed * 0.45f});
+        block.object->SetRotation({spin, spin * 0.7f, spin * 0.45f});
         block.object->SetScale({scale, scale, scale});
         block.object->SetColor(color);
         block.object->Update();
@@ -2906,6 +3407,8 @@ bool StageEditor::LoadSavedProgress() {
         input >> root;
         const std::string savedStage = root.value("stage_file", std::string{});
         if (savedStage.empty() || !std::filesystem::exists(savedStage)) return false;
+        if (!stageTwoUnlocked_ && std::filesystem::path(savedStage).filename() ==
+            std::filesystem::path(kReleaseStagePaths[1]).filename()) return false;
         if (std::filesystem::path(currentFile_).lexically_normal() !=
             // 処理概要: filesystemが担当する「path」処理を実行する。
             // 注意事項: 呼び出し順序と所有データの整合性を保ちながら状態を更新する。
@@ -3026,6 +3529,7 @@ void StageEditor::UpdateRuntimeObjects(float deltaTime) {
     for (size_t i = 0; i < placements_.size(); ++i) {
         const Vector3 previousPosition = runtimePlacementPositions_[i];
         const int itemId = placements_[i].itemId;
+        float visualOffsetX = 0.0f;
         Vector3 position = ((itemId >= 22 && itemId <= 24) || itemId == 28)
             ? runtimePlacementPositions_[i]
             : placements_[i].position;
@@ -3046,13 +3550,8 @@ void StageEditor::UpdateRuntimeObjects(float deltaTime) {
                 playerPosition_.y += position.y - previousPosition.y;
             }
         } else if (itemId == 28) {
-            const Vector3 halfExtents = GetPlacementHalfExtents(placements_[i]);
-            const float halfX = halfExtents.x;
-            const float halfY = halfExtents.y;
-            const float oldTop = previousPosition.y + halfY;
-            const bool standingOnFloor = IsRuntimePlacementActive(i) &&
-                std::abs(playerPosition_.x - previousPosition.x) <= kPlayerHalfSize + halfX &&
-                std::abs((playerPosition_.y - kPlayerHalfSize) - oldTop) <= 0.09f;
+            const bool standingOnFloor = playerGrounded_ && supportingFallingFloor_ == i &&
+                IsRuntimePlacementActive(i);
             if (i >= runtimeFallingFloors_.size() || !runtimeFallingFloors_[i]) {
                 if (runtimeFallingFloors_.size() != placements_.size()) {
                     runtimeFallingFloors_.resize(placements_.size());
@@ -3066,12 +3565,21 @@ void StageEditor::UpdateRuntimeObjects(float deltaTime) {
             floorContext.playerStanding = standingOnFloor;
             floorContext.spawnPosition = placements_[i].position;
             floorContext.currentPosition = position;
+            const bool wasFalling = runtimeFallingFloors_[i]->GetPhase() == FallingFloorPhase::Falling;
             const FallingFloorUpdateResult floorResult =
                 runtimeFallingFloors_[i]->Update(floorContext);
             position = floorResult.position;
+            visualOffsetX = floorResult.visualOffsetX;
             runtimePlacementActive_[i] = floorResult.collisionEnabled ? 1 : 0;
             if (floorResult.warningStarted) {
+                EmitParticleBurst("floor_chip.obj", position, {0.94f, 0.54f, 0.23f, 1.0f}, 7, 0.95f, 0.09f, 0.55f, 0.55f);
                 ShowRuntimeMessage("FLOOR IS FALLING!", 0.8f);
+            }
+            if (floorResult.fallStarted) {
+                Vector3 origin = position;
+                origin.z -= 0.35f;
+                EmitParticleBurst("floor_chip.obj", origin,
+                    {1.0f, 0.64f, 0.30f, 1.0f}, 8, 0.9f, 0.25f, -1.5f, 0.54f);
             }
 
             // 警告用の横揺れは床の見た目だけに適用し、自機のX座標は動かさない。
@@ -3081,9 +3589,9 @@ void StageEditor::UpdateRuntimeObjects(float deltaTime) {
             // 実際に床が落下している間はY方向の移動量だけを自機へ加える。
             // 自機が床上に乗り続けている場合は床と一緒に真下へ落ち、
             // 落下ラインを越えた時に通常のリスポーン処理へ移行する。
-            if (standingOnFloor &&
-                floorResult.nextPhase == FallingFloorPhase::Falling) {
+            if (standingOnFloor && wasFalling) {
                 playerPosition_.y += position.y - previousPosition.y;
+                if (!floorResult.collisionEnabled) playerGrounded_ = false;
             }
             if (i < objects_.size() && objects_[i]) {
                 objects_[i]->SetModel(ModelManager::Load(
@@ -3123,7 +3631,9 @@ void StageEditor::UpdateRuntimeObjects(float deltaTime) {
         }
         runtimePlacementPositions_[i] = position;
         if (i < objects_.size() && objects_[i]) {
-            ApplyPlacementVisualTransform(objects_[i].get(), placements_[i], position);
+            Vector3 visualPosition = position;
+            visualPosition.x += visualOffsetX;
+            ApplyPlacementVisualTransform(objects_[i].get(), placements_[i], visualPosition);
             if (i < runtimeEnemyBehaviors_.size() && runtimeEnemyBehaviors_[i] &&
                 runtimeEnemyBehaviors_[i]->UsesFacingRotation()) {
                 Vector3 rotation = GetPlacementModelRotation(placements_[i]);
@@ -3140,7 +3650,9 @@ void StageEditor::UpdateRuntimeObjects(float deltaTime) {
                 ? Vector4{1.0f,0.28f,0.24f,1.0f}
                 : (!playerGrounded_ && playerVelocity_.y > 0.1f
                     ? Vector4{0.82f,0.68f,1.0f,1.0f}
-                    : Vector4{1.0f,1.0f,1.0f,1.0f}));
+                    : (airDashReadyFlash_ > 0.0f
+                        ? Vector4{0.66f,1.0f,1.0f,1.0f}
+                        : Vector4{1.0f,1.0f,1.0f,1.0f})));
         playerObject_->SetColor(color);
     }
 }
@@ -3241,12 +3753,12 @@ void StageEditor::MovePlayerHorizontal(float amount) {
     const int minY = static_cast<int>(std::floor(bottom / kTileWorldSize));
     const int maxY = static_cast<int>(std::floor(top / kTileWorldSize));
     const int tileX = static_cast<int>(std::floor(
-        (targetX + (amount > 0.0f ? kPlayerHalfSize : -kPlayerHalfSize)) / kTileWorldSize));
+        (targetX + (amount > 0.0f ? kPlayerTileHalfWidth : -kPlayerTileHalfWidth)) / kTileWorldSize));
     for (int y = minY; y <= maxY; ++y) {
         if (!IsCollisionSolid(tileX, y)) continue;
         targetX = amount > 0.0f
-            ? tileX * kTileWorldSize - kPlayerHalfSize - epsilon
-            : (tileX + 1) * kTileWorldSize + kPlayerHalfSize + epsilon;
+            ? tileX * kTileWorldSize - kPlayerTileHalfWidth - epsilon
+            : (tileX + 1) * kTileWorldSize + kPlayerTileHalfWidth + epsilon;
         playerVelocity_.x = 0.0f;
         break;
     }
@@ -3259,8 +3771,8 @@ void StageEditor::MovePlayerVertical(float amount) {
     if (amount == 0.0f) return;
     constexpr float epsilon = 0.001f;
     float targetY = playerPosition_.y + amount;
-    const float left = playerPosition_.x - kPlayerHalfSize + epsilon;
-    const float right = playerPosition_.x + kPlayerHalfSize - epsilon;
+    const float left = playerPosition_.x - kPlayerTileHalfWidth + epsilon;
+    const float right = playerPosition_.x + kPlayerTileHalfWidth - epsilon;
     const int minX = static_cast<int>(std::floor(left / kTileWorldSize));
     const int maxX = static_cast<int>(std::floor(right / kTileWorldSize));
     const int tileY = static_cast<int>(std::floor(
@@ -3279,7 +3791,7 @@ void StageEditor::MovePlayerVertical(float amount) {
 
 // 処理概要: StageEditorが担当する「ResolvePlacedSolidCollisions」処理を実行する。
 // 注意事項: 呼び出し順序と所有データの整合性を保ちながら状態を更新する。
-void StageEditor::ResolvePlacedSolidCollisions() {
+void StageEditor::ResolvePlacedSolidCollisions(float previousPlayerBottom) {
     constexpr float epsilon = 0.001f;
     for (size_t i = 0; i < placements_.size(); ++i) {
         if (!IsRuntimePlacementActive(i)) continue;
@@ -3300,20 +3812,23 @@ void StageEditor::ResolvePlacedSolidCollisions() {
             const Vector3 floorPosition = GetRuntimePlacementPosition(i);
             const Vector3 floorHalfExtents = GetPlacementHalfExtents(placements_[i]);
             const float floorHalfX = floorHalfExtents.x;
-            const float floorHalfY = floorHalfExtents.y;
-            const float floorTop = floorPosition.y + floorHalfY;
+            // 薄い板のOBJ上面を着地面にする。タイルと同じ高さに補正しない。
+            constexpr float fallingFloorMeshTop = 0.15f;
+            const float floorTop = GetPlacementModelPosition(placements_[i], floorPosition).y +
+                fallingFloorMeshTop * GetPlacementModelScale(placements_[i]).y;
             const float playerBottom = playerPosition_.y - kPlayerHalfSize;
             const bool overlapsHorizontally =
-                std::abs(playerPosition_.x - floorPosition.x) < kPlayerHalfSize + floorHalfX;
+                std::abs(playerPosition_.x - floorPosition.x) < kPlayerTileHalfWidth + floorHalfX;
             const bool crossedTopSurface =
-                playerBottom <= floorTop + 0.03f && playerBottom >= floorTop - 0.18f;
+                previousPlayerBottom >= floorTop - 0.02f && playerBottom <= floorTop + 0.003f;
 
-            if (overlapsHorizontally && crossedTopSurface &&
-                playerPosition_.y >= floorPosition.y && playerVelocity_.y <= 0.0f) {
+            if (!playerGrounded_ && overlapsHorizontally && crossedTopSurface &&
+                playerVelocity_.y <= 0.0f) {
                 // 上から降りてきた時だけ床上面へ着地させる。
                 playerPosition_.y = floorTop + kPlayerHalfSize + epsilon;
                 playerVelocity_.y = 0.0f;
                 playerGrounded_ = true;
+                supportingFallingFloor_ = i;
             }
             continue;
         }
@@ -3333,6 +3848,7 @@ void StageEditor::ResolvePlacedSolidCollisions() {
             if (dy >= 0.0f) {
                 playerPosition_.y += penetrationY + epsilon;
                 playerGrounded_ = true;
+                supportingFallingFloor_ = static_cast<size_t>(-1);
             } else {
                 playerPosition_.y -= penetrationY + epsilon;
             }
@@ -3363,6 +3879,8 @@ void StageEditor::UpdateGimmickCollisions(Input* input, float deltaTime) {
             if (keyCount_ > 0) {
                 --keyCount_;
                 runtimePlacementActive_[i] = 0;
+                EmitParticleBurst("unlock_sliver.obj", GetRuntimePlacementPosition(i),
+                    {1.0f, 0.65f, 0.20f, 1.0f}, 10, 1.5f, 0.12f, 0.75f, 0.75f);
                 ShowRuntimeMessage("LOCKED DOOR OPEN", 1.2f);
             } else if (!wasTouching) {
                 ShowRuntimeMessage("A KEY IS REQUIRED", 1.2f);
@@ -3382,12 +3900,25 @@ void StageEditor::UpdateGimmickCollisions(Input* input, float deltaTime) {
             if (!goalReached_) {
                 goalReached_ = true;
                 playerVelocity_ = {};
-                gameFlowState_ = GameFlowState::Clear;
-                clearPresentation_.Start();
+                goalFireworkOrigin_ = GetRuntimePlacementPosition(i);
+                goalFireworkPlacement_ = i;
+                goalEntryStart_ = playerPosition_;
+                if (i < objects_.size() && objects_[i]) {
+                    objects_[i]->SetModel(ModelManager::Find(
+                        "Resources/Goal/PrismBeacon/prism_beacon_frame.obj"));
+                }
+                goalFireworkOrigin_.y += GetPlacementHalfExtents(placements_[i]).y;
+                goalFireworkTime_ = 0.0f;
+                goalFireworkCue_ = 0;
+                UpdateGoalEntry();
+                Vector3 crest = goalFireworkOrigin_;
+                crest.z -= 0.35f;
+                EmitParticleBurst("goal_firework.obj", crest,
+                    {1.0f, 0.90f, 0.42f, 1.0f}, 14, 2.6f, 0.48f, 0.55f, 0.54f);
                 runtimeMessage_.clear();
                 runtimeMessageTimer_ = 0.0f;
             }
-            break;
+            return;
         case 18: // Door
             if (enterDoor && doorCooldown_ <= 0.0f) {
                 for (size_t destination = 0; destination < placements_.size(); ++destination) {
@@ -3424,6 +3955,8 @@ void StageEditor::UpdateGimmickCollisions(Input* input, float deltaTime) {
             runtimePlacementActive_[i] = 0;
             ++keyCount_;
             ShowRuntimeMessage("KEY GET!", 1.2f);
+            EmitParticleBurst("key_glint.obj", GetRuntimePlacementPosition(i),
+                {1.0f, 0.80f, 0.20f, 1.0f}, 9, 1.35f, 0.10f, 0.7f, 0.65f);
             break;
         case 21: // On/Off Switch
             if (!wasTouching) {
@@ -3476,6 +4009,8 @@ void StageEditor::UpdateGimmickCollisions(Input* input, float deltaTime) {
                     runtimeJumpPadTimers_[i] = 0.46f;
                 }
                 ShowRuntimeMessage("JUMP PAD!", 0.7f);
+                EmitParticleBurst("spring_streak.obj", {padPosition.x, padTop, padPosition.z},
+                    {0.28f, 0.94f, 1.0f, 1.0f}, 10, 1.15f, 0.11f, 1.85f, 0.65f);
             }
             break;
         }
@@ -3503,6 +4038,11 @@ void StageEditor::UpdateGimmickCollisions(Input* input, float deltaTime) {
                 if (i < objects_.size() && objects_[i]) {
                     objects_[i]->SetColor({1.0f,0.85f,0.15f,1.0f});
                 }
+                Vector3 origin = GetRuntimePlacementPosition(i);
+                origin.y += 0.18f;
+                origin.z -= 0.35f;
+                EmitParticleBurst("checkpoint_light.obj", origin,
+                    {0.32f, 1.0f, 0.77f, 1.0f}, 9, 0.13f, 0.27f, 1.65f, 0.74f);
                 ShowRuntimeMessage("CHECKPOINT!", 1.4f);
             }
             break;
@@ -3515,6 +4055,8 @@ void StageEditor::UpdateGimmickCollisions(Input* input, float deltaTime) {
                 // 保存処理の前にフラグを立てる。保存失敗時は再試行できるよう戻す。
                 runtimeSavePointUsed_[i] = 1;
                 if (SaveProgressAt(i)) {
+                    EmitParticleBurst("save_prism.obj", GetRuntimePlacementPosition(i),
+                        {0.30f, 1.0f, 0.52f, 1.0f}, 10, 1.3f, 0.11f, 1.0f, 0.85f);
                     ShowRuntimeMessage("GAME SAVED!", 1.5f);
                 } else {
                     runtimeSavePointUsed_[i] = 0;
@@ -3571,12 +4113,198 @@ void StageEditor::UpdatePlayerFacingVisual(float moveInput, float deltaTime) {
     }
 }
 
+void StageEditor::UpdatePlayerMotionVisual(float horizontalDistance, bool landed,
+    bool dashing, bool climbing, float deltaTime) {
+    constexpr float landingDuration = 0.17f;
+    playerLandingTime_ = landed ? landingDuration :
+        (std::max)(0.0f, playerLandingTime_ - deltaTime);
+
+    float bob = 0.0f;
+    float lean = 0.0f;
+    float stretch = 0.0f;
+    Model* pose = playerIdleModel_;
+    if (playerGrounded_) {
+        const float distance = std::abs(horizontalDistance);
+        const float stride = std::clamp(distance / (kPlayerMoveSpeed * deltaTime), 0.0f, 1.0f);
+        playerStepPhase_ = std::fmod(playerStepPhase_ + distance * 4.5f, 2.0f * kPi);
+        const float step = std::sin(playerStepPhase_);
+        bob = std::abs(step) * 0.045f * stride;
+        lean = step * 0.045f * stride;
+        stretch = -0.09f * (playerLandingTime_ / landingDuration);
+        bob *= 1.0f - playerLandingTime_ / landingDuration;
+        if (playerLandingTime_ > 0.085f) {
+            pose = playerLandModel_;
+        } else if (stride > 0.12f) {
+            const int frame = static_cast<int>(
+                playerStepPhase_ * kPlayerWalkPoseCount / (2.0f * kPi)) % kPlayerWalkPoseCount;
+            pose = playerWalkModels_[frame];
+        }
+    } else if (dashing) {
+        pose = playerJumpModel_;
+        lean = -airDashDirection_ * 0.26f;
+        stretch = -0.08f;
+    } else if (!climbing) {
+        const float rise = std::clamp(playerVelocity_.y / kPlayerJumpSpeed, -1.0f, 1.0f);
+        const bool boosting = playerJumpBoostTime_ > 0.0f && playerVelocity_.y > 0.0f;
+        pose = playerVelocity_.y > -0.6f
+            ? (playerVerticalJump_ ? playerVerticalJumpModel_ : playerJumpModel_)
+            : playerFallModel_;
+        if (boosting) {
+            const bool opening = playerJumpBoostTime_ > 0.09f;
+            pose = playerVerticalJump_
+                ? (opening ? playerVerticalBoostModel_ : playerVerticalMidModel_)
+                : (opening ? playerJumpBoostModel_ : playerJumpMidModel_);
+        }
+        stretch = rise >= 0.0f ? rise * 0.065f : rise * 0.025f;
+        lean = playerVerticalJump_ ? 0.0f : -static_cast<float>(playerFacingTarget_) * rise * 0.085f;
+        if (boosting) {
+            if (!playerVerticalJump_) lean -= static_cast<float>(playerFacingTarget_) *
+                0.055f * (playerJumpBoostTime_ / 0.21f);
+            // 開いたノズルが上昇中の自機に追従し、光は発生地点に軌跡を残す。
+            const float remaining = playerJumpBoostTime_;
+            constexpr float interval = 0.05f;
+            if (remaining >= 0.20f ||
+                static_cast<int>(remaining / interval) !=
+                    static_cast<int>((remaining - deltaTime) / interval)) {
+                const float facing = static_cast<float>(playerFacingTarget_);
+                const Vector3 nozzle{playerPosition_.x - facing * 0.42f,
+                    playerPosition_.y + 0.015f, playerPosition_.z - 0.30f};
+                const size_t first = titleStartParticles_.size();
+                EmitParticleBurst("spring_streak.obj", nozzle,
+                    {0.51f, 0.88f, 1.0f, 1.0f}, 3, 0.0f, 0.25f, 0.0f, 0.23f);
+                for (size_t i = first; i < titleStartParticles_.size(); ++i) {
+                    auto& particle = titleStartParticles_[i];
+                    const float lane = static_cast<float>(i - first) - 1.0f;
+                    particle.velocity = {-facing * (1.85f + lane * 0.34f),
+                        -3.05f + lane * 0.36f, 0.0f};
+                    if (lane == 0.0f) particle.color = {0.95f, 1.0f, 1.0f, 1.0f};
+                }
+            }
+        }
+    }
+    if (pose && playerObject_->GetModel() != pose) playerObject_->SetModel(pose);
+    playerJumpBoostTime_ = (std::max)(0.0f, playerJumpBoostTime_ - deltaTime);
+    const float blend = 1.0f - std::exp(-26.0f * deltaTime);
+    playerMotionBob_ += (bob - playerMotionBob_) * blend;
+    playerMotionLean_ += (lean - playerMotionLean_) * blend;
+    playerMotionStretch_ += (stretch - playerMotionStretch_) * (landed ? 1.0f : blend);
+}
+
 void StageEditor::ApplyPlayerVisualTransform() {
     if (!playerObject_) return;
-    playerObject_->SetPosition(playerPosition_);
-    playerObject_->SetRotation({0.0f, playerFacingAngle_, playerTurnLean_});
-    playerObject_->SetScale({1.0f, 1.0f, 1.0f});
+    // 描画だけに適用。接地中の伸縮は足元を基準にする。
+    Vector3 position = playerPosition_;
+    position.y += playerMotionBob_ + (playerGrounded_ ? kPlayerHalfSize * playerMotionStretch_ : 0.0f);
+    playerObject_->SetPosition(position);
+    playerObject_->SetRotation({0.0f, playerFacingAngle_, playerTurnLean_ + playerMotionLean_});
+    const float width = 1.0f - 0.48f * playerMotionStretch_;
+    playerObject_->SetScale({width, 1.0f + playerMotionStretch_, width});
     playerObject_->Update();
+}
+
+void StageEditor::EmitAirDashTrail() {
+    constexpr Vector4 colors[] = {
+        {1.0f, 0.27f, 0.48f, 1.0f}, {1.0f, 0.75f, 0.18f, 1.0f},
+        {0.35f, 1.0f, 0.46f, 1.0f}, {0.19f, 0.87f, 1.0f, 1.0f},
+        {0.62f, 0.41f, 1.0f, 1.0f}
+    };
+    EmitParticleBurst("dash_streak.obj", {playerPosition_.x - airDashDirection_ * 0.32f,
+        playerPosition_.y, playerPosition_.z - 0.12f},
+        colors[((kAirDashDurationFrames - airDashFrames_) / 2) % std::size(colors)],
+        3, 0.45f, 0.09f, 0.16f, 0.30f);
+}
+
+void StageEditor::UpdateGoalEntry() {
+    if (goalFireworkPlacement_ >= placements_.size()) return;
+    const Placement& goal = placements_[goalFireworkPlacement_];
+    const Vector3 center = GetPlacementModelPosition(goal, GetRuntimePlacementPosition(goalFireworkPlacement_));
+    const Vector3 size = GetPlacementModelScale(goal);
+    const float yaw = GetPlacementModelRotation(goal).y;
+    const float c = std::cos(yaw), s = std::sin(yaw);
+    const auto world = [&](float x, float y, float z) {
+        return Vector3{center.x + x*c + z*s, center.y + y, center.z - x*s + z*c};
+    };
+    const auto ease = [](float x) {
+        const float t = std::clamp(x, 0.0f, 1.0f);
+        return t * t * (3.0f - 2.0f * t);
+    };
+    const float open = ease((goalFireworkTime_ - 0.25f) / 0.48f);
+    if (goalDoorObject_) {
+        goalDoorObject_->SetPosition(world(0.29f*size.x, 0.0f, -0.24f*size.z));
+        goalDoorObject_->SetScale(size);
+        goalDoorObject_->SetRotation({0.0f, yaw + open * 1.58f, 0.0f});
+        goalDoorObject_->Update();
+    }
+    if (!playerObject_) return;
+    if (playerObject_->GetModel() != playerIdleModel_) playerObject_->SetModel(playerIdleModel_);
+    const float approach = ease(goalFireworkTime_ / 0.32f);
+    const float enter = ease((goalFireworkTime_ - 0.75f) / 0.67f);
+    const Vector3 target = world(0.0f, -0.29f*size.y + kPlayerHalfSize,
+        (-0.62f + enter * 0.94f) * size.z);
+    const Vector3 position{
+        goalEntryStart_.x + (target.x - goalEntryStart_.x) * approach,
+        goalEntryStart_.y + (target.y - goalEntryStart_.y) * approach,
+        goalEntryStart_.z + (target.z - goalEntryStart_.z) * approach};
+    const float bob = std::sin(goalFireworkTime_ * 39.0f) *
+        ((approach < 1.0f || (enter > 0.0f && enter < 1.0f)) ? 0.038f : 0.0f);
+    playerObject_->SetPosition({position.x, position.y + bob, position.z});
+    playerObject_->SetRotation({0.0f, playerFacingAngle_ + 1.57f * approach, 0.0f});
+    const float scale = 1.0f - 0.30f * enter;
+    playerObject_->SetScale({scale, scale, scale});
+    playerObject_->Update();
+}
+
+void StageEditor::UpdateGoalFireworks(float deltaTime) {
+    if (mode_ != Mode::GamePlay || gameFlowState_ != GameFlowState::Playing || !goalReached_) return;
+    goalFireworkTime_ += deltaTime;
+    UpdateGoalEntry();
+    struct Cue { float time; float x; float y; Vector4 color; bool burst; bool finale; };
+    constexpr Vector4 gold{1.0f, 0.76f, 0.26f, 1.0f};
+    constexpr Vector4 cyan{0.30f, 0.95f, 1.0f, 1.0f};
+    constexpr Vector4 pink{1.0f, 0.42f, 0.80f, 1.0f};
+    constexpr Cue cues[] = {
+        {0.06f, -2.1f, 0.0f, gold, false, false},
+        {0.17f,  2.1f, 0.0f, cyan, false, false},
+        {0.40f, -2.1f, 2.4f, gold, true, false},
+        {0.51f,  2.1f, 2.4f, cyan, true, false},
+        {0.59f,  0.0f, 0.2f, pink, false, true},
+        {1.42f,  0.0f, 3.5f, pink, true, true},
+    };
+    while (goalFireworkCue_ < static_cast<int>(std::size(cues)) &&
+        goalFireworkTime_ >= cues[goalFireworkCue_].time) {
+        const Cue& cue = cues[goalFireworkCue_];
+        Vector3 origin = goalFireworkOrigin_;
+        origin.x += cue.x;
+        origin.y += cue.y;
+        origin.z += 0.3f;
+        if (cue.burst) {
+            EmitParticleBurst("goal_firework.obj", origin, cue.color,
+                cue.finale ? 34 : 26, cue.finale ? 6.2f : 4.9f, 0.46f, 0.35f, 1.0f);
+            if (cue.finale) {
+                EmitParticleBurst("goal_firework.obj", origin, gold, 18, 3.4f, 0.38f, 0.45f, 0.86f);
+            }
+        } else {
+            EmitParticleBurst("goal_firework.obj", origin, cue.color,
+                4, 0.3f, 0.32f, cue.finale ? 8.6f : 7.3f, 0.48f);
+        }
+        ++goalFireworkCue_;
+    }
+    if (goalFireworkTime_ >= 2.35f) {
+        const auto currentStage = std::filesystem::path(currentFile_).lexically_normal();
+        const bool stage1 = currentStage == std::filesystem::path(kReleaseStagePaths[0]).lexically_normal();
+        const bool stage2 = currentStage == std::filesystem::path(kReleaseStagePaths[1]).lexically_normal();
+        if (!stageTwoUnlocked_ && stage1) {
+            stageTwoUnlocked_ = true;
+            stageTwoUnlockTime_ = kStageUnlockDuration;
+        }
+        gameFlowState_ = GameFlowState::Clear;
+        const uint64_t elapsed = clearPlayFrames_ * 100 / 60;
+        const auto record = RecordCourseTime(stage1 ? 1 : (stage2 ? 2 : 0), elapsed);
+        clearPresentation_.Start(elapsed, stage1
+            ? ClearPresentationController::Course::Stage1
+            : (stage2 ? ClearPresentationController::Course::Stage2 : ClearPresentationController::Course::Other),
+            record.best, record.improved);
+    }
 }
 
 void StageEditor::UpdatePlayer(Input* input) {
@@ -3627,24 +4355,64 @@ void StageEditor::UpdatePlayer(Input* input) {
             break;
         }
     }
-    playerVelocity_.x = moveInput * kPlayerMoveSpeed;
-    if (onLadder && std::abs(climbInput) > 0.0f) {
-        playerVelocity_.y = climbInput * kPlayerMoveSpeed * 0.75f;
+    airDashReadyFlash_ = (std::max)(0.0f, airDashReadyFlash_ - deltaTime);
+    const bool dashTriggered = input && (input->TriggerKey(DIK_LSHIFT) ||
+        input->TriggerKey(DIK_RSHIFT) ||
+        input->TriggerGamepadButton(XINPUT_GAMEPAD_RIGHT_SHOULDER));
+    const bool climbing = onLadder && std::abs(climbInput) > 0.0f;
+    if (climbing || playerGrounded_) airDashFrames_ = 0;
+    if (dashTriggered && !playerGrounded_ && !onLadder && !airDashUsed_) {
+        airDashUsed_ = true;
+        airDashFrames_ = kAirDashDurationFrames;
+        airDashDirection_ = static_cast<float>(playerFacingTarget_);
+    }
+    const bool dashing = airDashFrames_ > 0;
+    const bool wasGrounded = playerGrounded_;
+    playerVelocity_.x = dashing ? airDashDirection_ * kAirDashSpeed : moveInput * kPlayerMoveSpeed;
+    if (dashing) {
+        if (airDashFrames_ % 2 != 0) EmitAirDashTrail();
+        --airDashFrames_;
+        playerVelocity_.y = 0.0f;
+    } else if (climbing) {
+        playerVelocity_.y = climbInput * kPlayerClimbSpeed;
         playerGrounded_ = false;
     } else if (jumpTriggered && playerGrounded_) {
+        playerJumpBoostTime_ = 0.21f;
+        playerVerticalJump_ = std::abs(moveInput) < 0.15f;
+        EmitParticleBurst("jump_streak.obj",
+            {playerPosition_.x, playerPosition_.y - kPlayerHalfSize + 0.17f, playerPosition_.z - 0.35f},
+            {0.73f, 0.94f, 1.0f, 1.0f}, 5, 0.4f, 0.33f, 1.1f, 0.40f);
         playerVelocity_.y = kPlayerJumpSpeed;
         playerGrounded_ = false;
     } else {
         playerVelocity_.y -= kPlayerGravity * deltaTime;
     }
+    const float motionStartX = playerPosition_.x;
     MovePlayerHorizontal(playerVelocity_.x * deltaTime);
+    const float previousPlayerBottom = playerPosition_.y - kPlayerHalfSize;
     playerGrounded_ = false;
+    supportingFallingFloor_ = static_cast<size_t>(-1);
     MovePlayerVertical(playerVelocity_.y * deltaTime);
     UpdateGimmickCollisions(input, deltaTime);
+    if (goalReached_) {
+        return;
+    }
     if (respawnEffectActive_) return;
-    ResolvePlacedSolidCollisions();
+    ResolvePlacedSolidCollisions(previousPlayerBottom);
+    if (dashing && (playerVelocity_.x == 0.0f || playerVelocity_.y != 0.0f)) {
+        airDashFrames_ = 0;
+    }
 
     if (playerGrounded_) {
+        playerVerticalJump_ = false;
+        if (!wasGrounded) {
+            EmitParticleBurst("landing_dust.obj",
+                {playerPosition_.x, playerPosition_.y - kPlayerHalfSize + 0.24f, playerPosition_.z - 0.35f},
+                {0.82f, 0.96f, 1.0f, 1.0f}, 6, 1.25f, 0.36f, 0.25f, 0.46f);
+        }
+        if (airDashUsed_) airDashReadyFlash_ = 0.16f;
+        airDashUsed_ = false;
+        airDashFrames_ = 0;
         const int tileX = static_cast<int>(std::floor(playerPosition_.x / kTileWorldSize));
         const int tileY = static_cast<int>(std::floor((playerPosition_.y - kPlayerHalfSize - 0.01f) / kTileWorldSize));
         const int tileIndex = TileIndex(tileX, tileY);
@@ -3681,6 +4449,8 @@ void StageEditor::UpdatePlayer(Input* input) {
         return;
     }
     if (playerObject_) {
+        UpdatePlayerMotionVisual(playerPosition_.x - motionStartX,
+            playerGrounded_ && !wasGrounded, dashing, climbing, deltaTime);
         ApplyPlayerVisualTransform();
     }
 }
