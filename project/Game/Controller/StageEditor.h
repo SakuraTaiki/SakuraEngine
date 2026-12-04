@@ -174,7 +174,7 @@ private:
     std::unique_ptr<Object3d> CreateUnlitObject(Model* model) const;
     void EmitTitleStartParticles(bool fromGate = false);
     void UpdateScreenParticles(float deltaTime);
-    void EmitParticleBurst(const char* asset, Vector3 origin, Vector4 color, int count,
+    void EmitParticleBurst(const char* asset, const Vector3& origin, const Vector4& color, int count,
         float speed, float scale, float upwardBias, float lifetime);
     void EmitCountdownImpactParticles(int count);
     void UpdateTitleStartParticles(float deltaTime);

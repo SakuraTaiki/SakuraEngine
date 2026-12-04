@@ -21,7 +21,7 @@ public:
     void Finalize();
 
     void Start(uint64_t elapsedCentiseconds, Course course,
-        std::optional<uint64_t> bestCentiseconds, bool newRecord);
+        const std::optional<uint64_t>& bestCentiseconds, bool newRecord);
     void Reset();
     void Update(float deltaTime, const Camera* camera, bool enterTriggered);
     void Draw3D() const;
