@@ -31,13 +31,11 @@ Model* ModelManager::Load(const std::string& modelName) {
         return it->second.get();
     }
 
-    std::unique_ptr<Model> model(
-        Model::CreateFromOBJ(
-            common_->GetDxCommon(),
-            "Resources",
-            modelName,
-            common_->GetTextureManager()
-        )
+    auto model = Model::CreateFromOBJ(
+        common_->GetDxCommon(),
+        "Resources",
+        modelName,
+        common_->GetTextureManager()
     );
 
     Model* result = model.get();
@@ -55,13 +53,11 @@ Model* ModelManager::Load(const std::string& directoryPath, const std::string& m
         return it->second.get();
     }
 
-    std::unique_ptr<Model> model(
-        Model::CreateFromOBJ(
-            common_->GetDxCommon(),
-            directoryPath,
-            modelName,
-            common_->GetTextureManager()
-        )
+    auto model = Model::CreateFromOBJ(
+        common_->GetDxCommon(),
+        directoryPath,
+        modelName,
+        common_->GetTextureManager()
     );
 
     Model* result = model.get();
