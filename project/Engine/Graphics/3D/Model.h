@@ -7,6 +7,7 @@
 #include "DirectXCommon.h"
 #include "TextureManager.h"
 #include "MyMath.h"
+#include <memory>
 #include <string>
 #include <vector>
 #include<map>
@@ -49,7 +50,7 @@ struct aiNode;
 class Model {
 public:
     // OBJファイルからモデル生成 (ディレクトリパスとファイル名を分けて渡す)
-    static Model* CreateFromOBJ(DirectXCommon* dxCommon, const std::string& directoryPath, const std::string& filename, TextureManager* textureManager);
+    static std::unique_ptr<Model> CreateFromOBJ(DirectXCommon* dxCommon, const std::string& directoryPath, const std::string& filename, TextureManager* textureManager);
 
     void Initialize(DirectXCommon* dxCommon, const std::string& directoryPath, const std::string& filename, TextureManager* textureManager);
     void Draw(

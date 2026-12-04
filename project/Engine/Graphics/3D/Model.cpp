@@ -17,8 +17,8 @@ using namespace Microsoft::WRL;
 
 // 処理概要: 担当機能で使用するオブジェクトまたはGPUリソースを生成する。
 // 注意事項: 生成条件、所有者、破棄タイミングを明確にする。
-Model* Model::CreateFromOBJ(DirectXCommon* dxCommon, const std::string& directoryPath, const std::string& filename, TextureManager* textureManager) {
-    Model* model = new Model();
+std::unique_ptr<Model> Model::CreateFromOBJ(DirectXCommon* dxCommon, const std::string& directoryPath, const std::string& filename, TextureManager* textureManager) {
+    auto model = std::make_unique<Model>();
     model->Initialize(dxCommon, directoryPath, filename, textureManager);
     return model;
 }
