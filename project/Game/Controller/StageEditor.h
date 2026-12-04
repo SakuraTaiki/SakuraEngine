@@ -169,6 +169,9 @@ private:
     void UpdatePlayerMotionVisual(float horizontalDistance, bool landed, bool dashing,
         bool climbing, float deltaTime);
     void UpdateGameFlow(Input* input);
+    void OpenGimmickGuide(bool fromPlaying);
+    void SetRespawnFromPlacement(size_t index);
+    std::unique_ptr<Object3d> CreateUnlitObject(Model* model) const;
     void EmitTitleStartParticles(bool fromGate = false);
     void UpdateScreenParticles(float deltaTime);
     void EmitParticleBurst(const char* asset, Vector3 origin, Vector4 color, int count,

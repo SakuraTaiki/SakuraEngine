@@ -345,6 +345,16 @@ bool StageEditor::IsTileItem(int itemId) const {
 
 // 処理概要: 利用する依存オブジェクトとGPU・ゲーム状態を初期化する。
 // 注意事項: 他の更新・描画処理より先に一度だけ呼び出す。
+std::unique_ptr<Object3d> StageEditor::CreateUnlitObject(Model* model) const {
+    auto object = std::make_unique<Object3d>();
+    object->Initialize(object3dCommon_);
+    object->SetModel(model);
+    object->SetEnableLighting(false);
+    object->SetEnvironmentTexture(environmentTexture_);
+    object->SetEnvironmentCoefficient(0.0f);
+    return object;
+}
+
 void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture, float environmentCoefficient) {
     LoadGameplayTuning(playerTuning_, enemyTuning_);
     object3dCommon_=common;
@@ -366,61 +376,38 @@ void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture
     for (size_t i = 0; i < titleLetterCount; ++i) {
         char fileName[64]{};
         std::snprintf(fileName, sizeof(fileName), "title_letter_%02zu.obj", i);
-        Model* letterModel = ModelManager::Load("Resources/Title", fileName);
-        auto letterObject = std::make_unique<Object3d>();
-        letterObject->Initialize(object3dCommon_);
-        letterObject->SetModel(letterModel);
-        // テクスチャの控えめな白をそのまま表示するため、照明の影響を受けないようにする。
-        letterObject->SetEnableLighting(false);
-        letterObject->SetEnvironmentTexture(environmentTexture_);
-        letterObject->SetEnvironmentCoefficient(0.0f);
-        titleLetterObjects_.push_back(std::move(letterObject));
+        titleLetterObjects_.push_back(CreateUnlitObject(ModelManager::Load("Resources/Title", fileName)));
     }
 
-    Model* titlePromptModel = ModelManager::Load(
-        "Resources/Title",
-        "press_enter.obj"
-    );
-    titlePromptObject_ = std::make_unique<Object3d>();
-    titlePromptObject_->Initialize(object3dCommon_);
-    titlePromptObject_->SetModel(titlePromptModel);
-    titlePromptObject_->SetEnableLighting(false);
-    titlePromptObject_->SetEnvironmentTexture(environmentTexture_);
-    titlePromptObject_->SetEnvironmentCoefficient(0.0f);
-    auto createStageSelectObject = [&](const char* directory, const char* fileName) {
-        auto object = std::make_unique<Object3d>();
-        object->Initialize(object3dCommon_);
-        object->SetModel(ModelManager::Load(directory, fileName));
-        object->SetEnableLighting(false);
-        object->SetEnvironmentTexture(environmentTexture_);
-        object->SetEnvironmentCoefficient(0.0f);
-        return object;
+    const auto createUnlitAsset = [&](const char* directory, const char* fileName) {
+        return CreateUnlitObject(ModelManager::Load(directory, fileName));
     };
-    stageSelectStage1Object_ = createStageSelectObject(
+    titlePromptObject_ = createUnlitAsset("Resources/Title", "press_enter.obj");
+    stageSelectStage1Object_ = createUnlitAsset(
         "Resources/UI/StageSelect", "stage_1.obj");
-    stageSelectStage2Object_ = createStageSelectObject(
+    stageSelectStage2Object_ = createUnlitAsset(
         "Resources/UI/StageSelect", "stage_2.obj");
     for (int i = 0; i < 26; ++i) {
-        stageLockLinks_.push_back(createStageSelectObject(
+        stageLockLinks_.push_back(createUnlitAsset(
             "Resources/UI/StageSelect", "stage_chain_link.obj"));
     }
-    stageLockBody_ = createStageSelectObject("Resources/UI/StageSelect", "stage_lock_body.obj");
-    stageLockShackle_ = createStageSelectObject("Resources/UI/StageSelect", "stage_lock_shackle.obj");
-    pauseRestartObject_ = createStageSelectObject(
+    stageLockBody_ = createUnlitAsset("Resources/UI/StageSelect", "stage_lock_body.obj");
+    stageLockShackle_ = createUnlitAsset("Resources/UI/StageSelect", "stage_lock_shackle.obj");
+    pauseRestartObject_ = createUnlitAsset(
         "Resources/UI/PauseMenu", "pause_restart.obj");
-    pauseBackToSelectObject_ = createStageSelectObject(
+    pauseBackToSelectObject_ = createUnlitAsset(
         "Resources/UI/PauseMenu", "pause_back_to_select.obj");
-    objectivePickupKeyObject_ = createStageSelectObject(
+    objectivePickupKeyObject_ = createUnlitAsset(
         "Resources/UI/Objective", "objective_pickup_key.obj");
-    objectiveReachGoalObject_ = createStageSelectObject(
+    objectiveReachGoalObject_ = createUnlitAsset(
         "Resources/UI/Objective", "objective_reach_goal.obj");
-    stagePreviewObject_ = createStageSelectObject(
+    stagePreviewObject_ = createUnlitAsset(
         "Resources/UI/StagePreview", "stage_preview.obj");
     clearPresentation_.Initialize(object3dCommon_, environmentTexture_);
     for (const char* suffix : {"_name.obj", "_detail.obj"}) {
         for (const auto& entry : kGuideEntries) {
             const std::string file = std::string(entry.labelStem) + suffix;
-            gimmickGuideTextObjects_.push_back(createStageSelectObject("Resources/UI/GimmickGuide", file.c_str()));
+            gimmickGuideTextObjects_.push_back(createUnlitAsset("Resources/UI/GimmickGuide", file.c_str()));
             const auto* model = gimmickGuideTextObjects_.back()->GetModel();
             gimmickGuideTextZRanges_.push_back(model ? model->GetLocalZRange() : Vector2{});
         }
@@ -437,18 +424,18 @@ void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture
         "category_mechanism.obj", "category_enemy.obj", "category_progress.obj"
     };
     for (const char* fileName : guideCategoryFiles) {
-        gimmickGuideCategoryObjects_.push_back(createStageSelectObject(
+        gimmickGuideCategoryObjects_.push_back(createUnlitAsset(
             "Resources/UI/GimmickGuide", fileName));
         const auto* model = gimmickGuideCategoryObjects_.back()->GetModel();
         gimmickGuideCategoryZRanges_.push_back(model ? model->GetLocalZRange() : Vector2{});
     }
     for (const auto& model : kGuideEntries) {
-        auto guideObject = createStageSelectObject(model.directory, model.file);
+        auto guideObject = createUnlitAsset(model.directory, model.file);
         guideObject->SetEnableLighting(!model.previewOverride);
         guideObject->SetEnvironmentCoefficient(model.previewOverride ? 0.0f : environmentCoefficient_);
         gimmickGuideIconObjects_.push_back(std::move(guideObject));
 
-        auto thumbnailObject = createStageSelectObject(model.directory, model.file);
+        auto thumbnailObject = createUnlitAsset(model.directory, model.file);
         thumbnailObject->SetEnableLighting(!model.thumbnailOverride);
         thumbnailObject->SetEnvironmentCoefficient(model.thumbnailOverride ? 0.0f : environmentCoefficient_);
         gimmickGuideThumbnailObjects_.push_back(std::move(thumbnailObject));
@@ -458,13 +445,7 @@ void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture
     };
     countdownDigitObjects_.reserve(std::size(countdownModelFiles));
     for (const char* modelFile : countdownModelFiles) {
-        auto digitObject = std::make_unique<Object3d>();
-        digitObject->Initialize(object3dCommon_);
-        digitObject->SetModel(ModelManager::Load("Resources/Title", modelFile));
-        digitObject->SetEnableLighting(false);
-        digitObject->SetEnvironmentTexture(environmentTexture_);
-        digitObject->SetEnvironmentCoefficient(0.0f);
-        countdownDigitObjects_.push_back(std::move(digitObject));
+        countdownDigitObjects_.push_back(createUnlitAsset("Resources/Title", modelFile));
     }
     // 発生フレームでディスク読み込みを行わないよう、演出素材を先読みする。
     for (const char* asset : {"title_glint.obj", "title_launch.obj", "countdown_spark.obj",
@@ -572,13 +553,13 @@ void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture
     playerFallModel_ = ModelManager::Load("Resources/Player", "prism_runner_fall.obj");
     playerLandModel_ = ModelManager::Load("Resources/Player", "prism_runner_land.obj");
     for (int i = 0; i < 10; ++i) {
-        titleDioramaTiles_.push_back(createStageSelectObject(
+        titleDioramaTiles_.push_back(createUnlitAsset(
             "Resources/Block/PrismRuin", "prism_ruin_ground.obj"));
     }
-    titleDioramaGate_ = createStageSelectObject("Resources/Goal/PrismBeacon", "prism_beacon_frame.obj");
-    titleDioramaDoor_ = createStageSelectObject("Resources/Goal/PrismBeacon", "prism_beacon_door.obj");
-    titleDioramaRunner_ = createStageSelectObject("Resources/Player", "prism_runner_idle.obj");
-    titleDioramaJet_ = createStageSelectObject(kActionParticleDirectory, "spring_streak.obj");
+    titleDioramaGate_ = createUnlitAsset("Resources/Goal/PrismBeacon", "prism_beacon_frame.obj");
+    titleDioramaDoor_ = createUnlitAsset("Resources/Goal/PrismBeacon", "prism_beacon_door.obj");
+    titleDioramaRunner_ = createUnlitAsset("Resources/Player", "prism_runner_idle.obj");
+    titleDioramaJet_ = createUnlitAsset(kActionParticleDirectory, "spring_streak.obj");
     playerObject_->SetColor({1.0f,1.0f,1.0f,1.0f});
     playerObject_->SetEnableLighting(false);
     playerObject_->SetEnvironmentTexture(environmentTexture_);
@@ -1270,12 +1251,7 @@ void StageEditor::EmitTitleStartParticles(bool fromGate) {
         const float speed = 2.2f + static_cast<float>((i * 7) % 6) * 0.18f;
 
         TitleStartParticle particle{};
-        particle.object = std::make_unique<Object3d>();
-        particle.object->Initialize(object3dCommon_);
-        particle.object->SetModel(particleModel);
-        particle.object->SetEnableLighting(false);
-        particle.object->SetEnvironmentTexture(environmentTexture_);
-        particle.object->SetEnvironmentCoefficient(0.0f);
+        particle.object = CreateUnlitObject(particleModel);
         particle.position = origin;
         particle.velocity = {
             std::cos(angle) * speed,
@@ -1319,12 +1295,7 @@ void StageEditor::EmitCountdownImpactParticles(int count) {
         const float angle = (2.0f * kPi * static_cast<float>(i)) /
             static_cast<float>(particleCount) + kPi * 0.08f;
         TitleStartParticle particle{};
-        particle.object = std::make_unique<Object3d>();
-        particle.object->Initialize(object3dCommon_);
-        particle.object->SetModel(particleModel);
-        particle.object->SetEnableLighting(false);
-        particle.object->SetEnvironmentTexture(environmentTexture_);
-        particle.object->SetEnvironmentCoefficient(0.0f);
+        particle.object = CreateUnlitObject(particleModel);
         particle.position = origin;
         particle.velocity = {
             std::cos(angle) * (1.35f + static_cast<float>(i % 2) * 0.25f),
@@ -1394,12 +1365,7 @@ void StageEditor::EmitParticleBurst(const char* asset, Vector3 origin, Vector4 c
     for (int i = 0; i < count && titleStartParticles_.size() < maxParticles; ++i) {
         const float angle = 2.0f * kPi * static_cast<float>(i) / static_cast<float>(count);
         TitleStartParticle particle{};
-        particle.object = std::make_unique<Object3d>();
-        particle.object->Initialize(object3dCommon_);
-        particle.object->SetModel(model);
-        particle.object->SetEnableLighting(false);
-        particle.object->SetEnvironmentTexture(environmentTexture_);
-        particle.object->SetEnvironmentCoefficient(0.0f);
+        particle.object = CreateUnlitObject(model);
         particle.position = origin;
         if (dust || jump) {
             // 足元の一点に粒が重ならないよう、発生時点から左右に並べる。
@@ -2792,6 +2758,15 @@ void StageEditor::SetMode(Mode mode){
 
 // 処理概要: フレーム入力と経過時間を反映し、担当する状態を更新する。
 // 注意事項: 描画前に呼び出し、前フレームの状態との順序を保つ。
+void StageEditor::OpenGimmickGuide(bool fromPlaying) {
+    gimmickGuideFromPlaying_ = fromPlaying;
+    gimmickGuideCategoryFocused_ = true;
+    selectedGimmickGuideCategory_ = 0;
+    selectedGimmickGuideEntry_ = 0;
+    gimmickGuidePulseTimer_ = 0.0f;
+    gameFlowState_ = GameFlowState::GimmickGuide;
+}
+
 void StageEditor::UpdateGameFlow(Input* input) {
     if (!input) return;
     if (gameFlowState_ == GameFlowState::Playing && goalReached_) return;
@@ -2874,12 +2849,7 @@ void StageEditor::UpdateGameFlow(Input* input) {
     }
 
     if (gameFlowState_ == GameFlowState::Playing && input->TriggerKey(DIK_TAB)) {
-        gimmickGuideFromPlaying_ = true;
-        gimmickGuideCategoryFocused_ = true;
-        selectedGimmickGuideCategory_ = 0;
-        selectedGimmickGuideEntry_ = 0;
-        gimmickGuidePulseTimer_ = 0.0f;
-        gameFlowState_ = GameFlowState::GimmickGuide;
+        OpenGimmickGuide(true);
         status_ = "Gimmick guide opened";
         return;
     }
@@ -3012,12 +2982,7 @@ void StageEditor::UpdateGameFlow(Input* input) {
             const auto& stage = GetReleaseStage(selectedReleaseStage_);
             if (LoadStage(stage.path)) {
                 // ロード後に登場ギミックを確認し、決定後に従来の遷移へ進む。
-                gameFlowState_ = GameFlowState::GimmickGuide;
-                gimmickGuideFromPlaying_ = false;
-                gimmickGuideCategoryFocused_ = true;
-                selectedGimmickGuideCategory_ = 0;
-                selectedGimmickGuideEntry_ = 0;
-                gimmickGuidePulseTimer_ = 0.0f;
+                OpenGimmickGuide(false);
                 suppressStartJumpUntilReleased_ = true;
                 status_ = std::string("Release stage selected: ") +
                     stage.label;
@@ -3415,6 +3380,12 @@ void StageEditor::ShowRuntimeMessage(const std::string& message, float seconds) 
 
 // 処理概要: 現在の状態を再読込可能な形式で永続化する。
 // 注意事項: 保存先と書き込み結果を検証し、失敗を呼び出し側へ伝える。
+void StageEditor::SetRespawnFromPlacement(size_t index) {
+    playerRespawnPosition_ = GetRuntimePlacementPosition(index);
+    playerRespawnPosition_.y += 0.6f;
+    playerRespawnPosition_.z = 0.0f;
+}
+
 bool StageEditor::SaveProgressAt(size_t placementIndex) {
     if (placementIndex >= placements_.size() || currentFile_.empty()) return false;
     namespace fs = std::filesystem;
@@ -4088,9 +4059,7 @@ void StageEditor::UpdateGimmickCollisions(Input* input, float deltaTime) {
             if (!wasTouching && i < runtimeSavePointUsed_.size() && runtimeSavePointUsed_[i] == 0) {
                 // 一度有効化したCheckpointは、以後接触しても復帰地点を書き換えない。
                 runtimeSavePointUsed_[i] = 1;
-                playerRespawnPosition_ = GetRuntimePlacementPosition(i);
-                playerRespawnPosition_.y += 0.6f;
-                playerRespawnPosition_.z = 0.0f;
+                SetRespawnFromPlacement(i);
                 if (i < objects_.size() && objects_[i]) {
                     objects_[i]->SetColor({1.0f,0.85f,0.15f,1.0f});
                 }
@@ -4104,9 +4073,7 @@ void StageEditor::UpdateGimmickCollisions(Input* input, float deltaTime) {
             break;
         case 31: // Save Point
             if (!wasTouching && i < runtimeSavePointUsed_.size() && runtimeSavePointUsed_[i] == 0) {
-                playerRespawnPosition_ = GetRuntimePlacementPosition(i);
-                playerRespawnPosition_.y += 0.6f;
-                playerRespawnPosition_.z = 0.0f;
+                SetRespawnFromPlacement(i);
                 // SaveProgressAt()が現在地点も使用済みとしてJSONへ書けるよう、
                 // 保存処理の前にフラグを立てる。保存失敗時は再試行できるよう戻す。
                 runtimeSavePointUsed_[i] = 1;
