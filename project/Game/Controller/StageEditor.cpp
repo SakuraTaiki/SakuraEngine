@@ -28,6 +28,48 @@
 #endif
 
 namespace {
+void LoadGameplayTuning(PlayerTuning& player, EnemyTuning& enemy) {
+    player = {};
+    enemy = {};
+    std::ifstream input("Resources/Settings/GameplayTuning.json");
+    if (!input) return;
+    const auto root = nlohmann::json::parse(input, nullptr, false);
+    if (!root.is_object()) return;
+    const auto readNumber = [](const nlohmann::json& group, const char* key,
+        float& target, float minimum, float maximum) {
+        const auto value = group.find(key);
+        if (value == group.end() || !value->is_number()) return;
+        const double number = value->get<double>();
+        if (std::isfinite(number) && number >= minimum && number <= maximum)
+            target = static_cast<float>(number);
+    };
+    if (const auto group = root.find("player"); group != root.end() && group->is_object()) {
+        readNumber(*group, "move_speed", player.moveSpeed, 0.1f, 40.0f);
+        readNumber(*group, "climb_speed", player.climbSpeed, 0.1f, 30.0f);
+        readNumber(*group, "jump_speed", player.jumpSpeed, 0.1f, 35.0f);
+        readNumber(*group, "gravity", player.gravity, 0.1f, 100.0f);
+        readNumber(*group, "air_dash_speed", player.airDashSpeed, 0.1f, 60.0f);
+        if (const auto frames = group->find("air_dash_frames");
+            frames != group->end() && frames->is_number_integer()) {
+            const double value = frames->get<double>();
+            if (value >= 1 && value <= 60) player.airDashFrames = static_cast<int>(value);
+        }
+    }
+    if (const auto group = root.find("enemy"); group != root.end() && group->is_object()) {
+        readNumber(*group, "walker_speed", enemy.walkerSpeed, 0.0f, 20.0f);
+        readNumber(*group, "flyer_horizontal_range", enemy.flyerHorizontalRange, 0.0f, 20.0f);
+        readNumber(*group, "flyer_vertical_range", enemy.flyerVerticalRange, 0.0f, 20.0f);
+        readNumber(*group, "chaser_detect_distance", enemy.chaserDetectDistance, 0.1f, 50.0f);
+        readNumber(*group, "chaser_lose_distance", enemy.chaserLoseDistance, 0.1f, 60.0f);
+        readNumber(*group, "chaser_pursuit_speed", enemy.chaserPursuitSpeed, 0.0f, 20.0f);
+        readNumber(*group, "chaser_return_speed", enemy.chaserReturnSpeed, 0.0f, 20.0f);
+        if (enemy.chaserLoseDistance <= enemy.chaserDetectDistance) {
+            enemy.chaserDetectDistance = EnemyTuning{}.chaserDetectDistance;
+            enemy.chaserLoseDistance = EnemyTuning{}.chaserLoseDistance;
+        }
+    }
+}
+
 constexpr float kTitleGateBurstTime = 0.24f;
 constexpr float kTitleGateSwitchTime = 0.88f;
 constexpr float kTitleGateEndTime = 1.14f;
@@ -304,6 +346,7 @@ bool StageEditor::IsTileItem(int itemId) const {
 // 処理概要: 利用する依存オブジェクトとGPU・ゲーム状態を初期化する。
 // 注意事項: 他の更新・描画処理より先に一度だけ呼び出す。
 void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture, float environmentCoefficient) {
+    LoadGameplayTuning(playerTuning_, enemyTuning_);
     object3dCommon_=common;
     environmentTexture_=environmentTexture;
     environmentCoefficient_=environmentCoefficient;
@@ -3704,6 +3747,7 @@ void StageEditor::UpdateEnemies(float deltaTime) {
             !IsRuntimePlacementActive(i)) continue;
 
         EnemyUpdateContext context{};
+        context.tuning = enemyTuning_;
         context.deltaTime = deltaTime;
         context.runtimeTime = runtimeTime_;
         context.tileWorldSize = kTileWorldSize;
@@ -4015,7 +4059,7 @@ void StageEditor::UpdateGimmickCollisions(Input* input, float deltaTime) {
             // パッド上面とプレイヤーの足元の距離を直接比較する。
             if ((standingOnTop || crossedTopSurface) && ready && playerVelocity_.y <= 0.0f) {
                 playerPosition_.y = padTop + kPlayerHalfSize + 0.001f;
-                playerVelocity_.y = kPlayerJumpSpeed * 1.55f;
+                playerVelocity_.y = playerTuning_.jumpSpeed * 1.55f;
                 playerGrounded_ = false;
                 if (i < runtimeJumpPadTimers_.size()) {
                     runtimeJumpPadTimers_[i] = 0.46f;
@@ -4137,7 +4181,7 @@ void StageEditor::UpdatePlayerMotionVisual(float horizontalDistance, bool landed
     Model* pose = playerIdleModel_;
     if (playerGrounded_) {
         const float distance = std::abs(horizontalDistance);
-        const float stride = std::clamp(distance / (kPlayerMoveSpeed * deltaTime), 0.0f, 1.0f);
+        const float stride = std::clamp(distance / (playerTuning_.moveSpeed * deltaTime), 0.0f, 1.0f);
         playerStepPhase_ = std::fmod(playerStepPhase_ + distance * 4.5f, 2.0f * kPi);
         const float step = std::sin(playerStepPhase_);
         bob = std::abs(step) * 0.045f * stride;
@@ -4156,7 +4200,7 @@ void StageEditor::UpdatePlayerMotionVisual(float horizontalDistance, bool landed
         lean = -airDashDirection_ * 0.26f;
         stretch = -0.08f;
     } else if (!climbing) {
-        const float rise = std::clamp(playerVelocity_.y / kPlayerJumpSpeed, -1.0f, 1.0f);
+        const float rise = std::clamp(playerVelocity_.y / playerTuning_.jumpSpeed, -1.0f, 1.0f);
         const bool boosting = playerJumpBoostTime_ > 0.0f && playerVelocity_.y > 0.0f;
         pose = playerVelocity_.y > -0.6f
             ? (playerVerticalJump_ ? playerVerticalJumpModel_ : playerJumpModel_)
@@ -4222,7 +4266,7 @@ void StageEditor::EmitAirDashTrail() {
     };
     EmitParticleBurst("dash_streak.obj", {playerPosition_.x - airDashDirection_ * 0.32f,
         playerPosition_.y, playerPosition_.z - 0.12f},
-        colors[((kAirDashDurationFrames - airDashFrames_) / 2) % std::size(colors)],
+        colors[((playerTuning_.airDashFrames - airDashFrames_) / 2) % std::size(colors)],
         3, 0.45f, 0.09f, 0.16f, 0.30f);
 }
 
@@ -4376,18 +4420,18 @@ void StageEditor::UpdatePlayer(Input* input) {
     if (climbing || playerGrounded_) airDashFrames_ = 0;
     if (dashTriggered && !playerGrounded_ && !onLadder && !airDashUsed_) {
         airDashUsed_ = true;
-        airDashFrames_ = kAirDashDurationFrames;
+        airDashFrames_ = playerTuning_.airDashFrames;
         airDashDirection_ = static_cast<float>(playerFacingTarget_);
     }
     const bool dashing = airDashFrames_ > 0;
     const bool wasGrounded = playerGrounded_;
-    playerVelocity_.x = dashing ? airDashDirection_ * kAirDashSpeed : moveInput * kPlayerMoveSpeed;
+    playerVelocity_.x = dashing ? airDashDirection_ * playerTuning_.airDashSpeed : moveInput * playerTuning_.moveSpeed;
     if (dashing) {
         if (airDashFrames_ % 2 != 0) EmitAirDashTrail();
         --airDashFrames_;
         playerVelocity_.y = 0.0f;
     } else if (climbing) {
-        playerVelocity_.y = climbInput * kPlayerClimbSpeed;
+        playerVelocity_.y = climbInput * playerTuning_.climbSpeed;
         playerGrounded_ = false;
     } else if (jumpTriggered && playerGrounded_) {
         playerJumpBoostTime_ = 0.21f;
@@ -4395,10 +4439,10 @@ void StageEditor::UpdatePlayer(Input* input) {
         EmitParticleBurst("jump_streak.obj",
             {playerPosition_.x, playerPosition_.y - kPlayerHalfSize + 0.17f, playerPosition_.z - 0.35f},
             {0.73f, 0.94f, 1.0f, 1.0f}, 5, 0.4f, 0.33f, 1.1f, 0.40f);
-        playerVelocity_.y = kPlayerJumpSpeed;
+        playerVelocity_.y = playerTuning_.jumpSpeed;
         playerGrounded_ = false;
     } else {
-        playerVelocity_.y -= kPlayerGravity * deltaTime;
+        playerVelocity_.y -= playerTuning_.gravity * deltaTime;
     }
     const float motionStartX = playerPosition_.x;
     MovePlayerHorizontal(playerVelocity_.x * deltaTime);

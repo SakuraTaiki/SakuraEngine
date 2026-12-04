@@ -5,6 +5,7 @@
 #include <memory>
 
 #include "MyMath.h"
+#include "GameplayTuning.h"
 
 struct EnemyUpdateContext {
     float deltaTime = 0.0f;
@@ -15,6 +16,7 @@ struct EnemyUpdateContext {
     Vector3 currentPosition{};
     Vector3 halfExtents{};
     Vector3 playerPosition{};
+    EnemyTuning tuning{};
     std::function<bool(const Vector3&, float, float)> isBlocked;
     std::function<bool(int, int)> isSolidTile;
 };

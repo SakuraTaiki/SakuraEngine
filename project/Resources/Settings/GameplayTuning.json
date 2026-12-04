@@ -1,0 +1,19 @@
+{
+  "player": {
+    "move_speed": 6.0,
+    "climb_speed": 3.75,
+    "jump_speed": 9.0,
+    "gravity": 24.0,
+    "air_dash_speed": 15.0,
+    "air_dash_frames": 9
+  },
+  "enemy": {
+    "walker_speed": 1.6,
+    "flyer_horizontal_range": 2.0,
+    "flyer_vertical_range": 0.65,
+    "chaser_detect_distance": 7.0,
+    "chaser_lose_distance": 9.0,
+    "chaser_pursuit_speed": 2.6,
+    "chaser_return_speed": 1.4
+  }
+}

@@ -43,7 +43,7 @@ public:
     EnemyUpdateResult Update(const EnemyUpdateContext& context) override {
         EnemyUpdateResult result{};
         result.position = context.currentPosition;
-        constexpr float speed = 1.6f;
+        const float speed = context.tuning.walkerSpeed;
         const float direction = GetDirection();
         Vector3 candidate = result.position;
         candidate.x += direction * speed * context.deltaTime;
@@ -75,11 +75,11 @@ public:
         result.position = context.currentPosition;
         const float phase = static_cast<float>(context.placementIndex) * 0.73f;
         Vector3 candidate = context.spawnPosition;
-        candidate.x += std::sin(context.runtimeTime * 1.25f + phase) * 2.0f;
-        candidate.y += std::sin(context.runtimeTime * 2.1f + phase) * 0.65f;
+        candidate.x += std::sin(context.runtimeTime * 1.25f + phase) * context.tuning.flyerHorizontalRange;
+        candidate.y += std::sin(context.runtimeTime * 2.1f + phase) * context.tuning.flyerVerticalRange;
         if (!context.isBlocked(candidate, context.halfExtents.x, context.halfExtents.y)) {
             const float horizontalVelocity =
-                std::cos(context.runtimeTime * 1.25f + phase) * 2.5f;
+                std::cos(context.runtimeTime * 1.25f + phase) * (1.25f * context.tuning.flyerHorizontalRange);
             SetDirection(horizontalVelocity);
             result.position = candidate;
         }
@@ -93,8 +93,8 @@ public:
     EnemyUpdateResult Update(const EnemyUpdateContext& context) override {
         EnemyUpdateResult result{};
         result.position = context.currentPosition;
-        constexpr float detectDistance = 7.0f;
-        constexpr float loseDistance = 9.0f;
+        const float detectDistance = context.tuning.chaserDetectDistance;
+        const float loseDistance = context.tuning.chaserLoseDistance;
         const float playerDx = context.playerPosition.x - result.position.x;
         const float playerDy = context.playerPosition.y - result.position.y;
         const float playerDistance = std::sqrt(playerDx * playerDx + playerDy * playerDy);
@@ -110,7 +110,8 @@ public:
         const float dy = target.y - result.position.y;
         const float distance = std::sqrt(dx * dx + dy * dy);
         if (distance > 0.02f) {
-            const float moveDistance = (alerted_ ? 2.6f : 1.4f) * context.deltaTime;
+            const float moveDistance = (alerted_ ? context.tuning.chaserPursuitSpeed
+                : context.tuning.chaserReturnSpeed) * context.deltaTime;
             const float step = (std::min)(moveDistance, distance) / distance;
             Vector3 candidate = result.position;
             candidate.x += dx * step;
