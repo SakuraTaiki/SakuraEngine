@@ -154,7 +154,7 @@ void ClearPresentationController::SetTimeGlyphs(uint64_t elapsedCentiseconds,
 }
 
 void ClearPresentationController::Start(uint64_t elapsedCentiseconds, Course course,
-    std::optional<uint64_t> bestCentiseconds, bool newRecord) {
+    const std::optional<uint64_t>& bestCentiseconds, bool newRecord) {
     Reset();
     course_ = course;
     showBestTime_ = bestCentiseconds.has_value();
@@ -243,7 +243,7 @@ void ClearPresentationController::Update(
         const Vector3 rotation{kPi * 0.5f, side * (1.0f - eased) * 1.25f, 0.0f};
         const float scale = (0.70f + eased * 0.30f) * (1.0f + bounce * 0.15f) * exitScale;
         const float alpha = eased * exitScale;
-        const auto place = [&](Object3d& object, Vector3 center, float depth, Vector4 color) {
+        const auto place = [&](Object3d& object, const Vector3& center, float depth, const Vector4& color) {
             object.SetPosition(center);
             object.SetRotation(rotation);
             object.SetScale({scale, scale * depth, scale});
@@ -313,12 +313,12 @@ void ClearPresentationController::Update(
     }
 
     const auto updateResultText = [&](ClearLetter& text, float x, float y,
-        float scale, float alpha, float radius, Vector4 faceColor) {
+        float scale, float alpha, float radius, const Vector4& faceColor) {
         text.visible = text.face && text.face->GetModel() && alpha > 0.001f && exitScale > 0.001f;
         if (!text.visible) return;
         scale *= exitScale;
         const Vector3 center{cameraPosition.x + x, cameraPosition.y + y, cameraPosition.z + 21.0f};
-        const auto place = [&](Object3d& layer, Vector3 offset, float depth, Vector4 color) {
+        const auto place = [&](Object3d& layer, const Vector3& offset, float depth, const Vector4& color) {
             layer.SetPosition({center.x + offset.x * scale, center.y + offset.y * scale,
                 center.z + offset.z * scale});
             layer.SetRotation({kPi * 0.5f, 0.0f, 0.0f});
@@ -332,8 +332,7 @@ void ClearPresentationController::Update(
                 1.55f, {0.018f, 0.032f, 0.085f, alpha});
         }
         place(*text.backing, {0.020f, -0.039f, 0.115f}, 1.65f, {0.07f, 0.24f, 0.45f, alpha});
-        faceColor.w = alpha;
-        place(*text.face, {}, 2.20f, faceColor);
+        place(*text.face, {}, 2.20f, {faceColor.x, faceColor.y, faceColor.z, alpha});
     };
     const float timeAppear = std::clamp((presentationTimer_ - kHeadlineLockTime - 0.09f) / 0.25f, 0.0f, 1.0f);
     const float currentX = showBestTime_ ? -0.46f : 0.0f;
@@ -385,13 +384,12 @@ void ClearPresentationController::UpdateCourseDiorama(const Vector3& eye, float 
     const float sideY = -2.68f - (1.0f - show) * 0.33f - (1.0f - exitScale) * 0.25f;
     constexpr float left = -5.75f, right = 5.75f;
     const auto place = [&](DioramaPart part, float x, float y, float z,
-        Vector3 scale, Vector3 rotation, Vector4 color) {
+        const Vector3& scale, const Vector3& rotation, const Vector4& color) {
         auto& object = *diorama_[part];
         object.SetPosition({eye.x + x, eye.y + y, eye.z + z});
         object.SetScale(scale);
         object.SetRotation(rotation);
-        color.w *= alpha;
-        object.SetColor(color);
+        object.SetColor({color.x, color.y, color.z, color.w * alpha});
         object.Update();
     };
     place(LeftFloor, left, sideY, 22.8f, {1.32f, 0.74f, 1.52f}, {}, {0.91f, 0.98f, 1, 1});

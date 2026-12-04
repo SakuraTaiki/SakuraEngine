@@ -81,12 +81,11 @@ constexpr size_t kGuideNameOutlineSlot = 6;
 constexpr size_t kGuideDetailOutlineSlot = 7;
 
 // The guide faces the camera with a 90-degree X rotation: local Z is screen height.
-void PlaceGuideLabel(Object3d& label, Vector2 localZ, Vector3 center,
+void PlaceGuideLabel(Object3d& label, Vector2 localZ, const Vector3& center,
     float targetHeight, float depthScale, float fallbackScale) {
     const float height = localZ.y - localZ.x;
     const float scale = height > 0.001f ? targetHeight / height : fallbackScale;
-    center.y += (localZ.x + localZ.y) * 0.5f * scale;
-    label.SetPosition(center);
+    label.SetPosition({center.x, center.y + (localZ.x + localZ.y) * 0.5f * scale, center.z});
     label.SetRotation({1.57079632679f, 0.0f, 0.0f});
     label.SetScale({scale, depthScale, scale});
 }
@@ -1063,7 +1062,7 @@ void StageEditor::Update(Input* input) {
             // 選択中のモデルを左側へ大きく表示する。回転は実際のステージ配置を維持する。
             const Placement selectedPlacement = makeDisplayPlacement(selectedIndex);
             const auto applyGuideTransform = [&](Object3d& object, const Placement& placement,
-                Vector3 base, float multiplier, float pulse, const std::optional<GuideTransform>& custom) {
+                const Vector3& base, float multiplier, float pulse, const std::optional<GuideTransform>& custom) {
                 if (custom) {
                     object.SetPosition({base.x + custom->offset.x * pulse,
                         base.y + custom->offset.y * pulse, base.z + custom->offset.z * pulse});
@@ -1351,7 +1350,7 @@ void StageEditor::UpdateScreenParticles(float deltaTime) {
     ++screenParticleStep_;
 }
 
-void StageEditor::EmitParticleBurst(const char* asset, Vector3 origin, Vector4 color, int count,
+void StageEditor::EmitParticleBurst(const char* asset, const Vector3& origin, const Vector4& color, int count,
     float speed, float scale, float upwardBias, float lifetime) {
     Model* model = ModelManager::Find(std::string(kActionParticleDirectory) + "/" + asset);
     if (!object3dCommon_ || !model) return;
