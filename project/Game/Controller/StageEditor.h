@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstdint>
+#include <array>
 #include <functional>
 #include <memory>
 #include <string>
@@ -148,6 +149,10 @@ private:
     void DrawGridOverlay(float rectX, float rectY, float rectWidth, float rectHeight);
     void BeginPrismTransition(std::function<void()> onCovered);
     void UpdatePrismTransition(float deltaTime);
+    void UpdateFallingFloorHint(float deltaTime);
+    void CloseFallingFloorHint();
+    float fallingFloorHintTime_ = 0.0f;
+    bool fallingFloorHintSeen_ = false;
     bool MouseToGrid(
         float mouseX,
         float mouseY,
@@ -276,6 +281,7 @@ private:
     float titleLetterAnimationTimer_ = 0.0f;
     // ゲーム名の下で点滅する「PRESS ENTER」の3Dブロック文字。
     std::unique_ptr<Object3d> titlePromptObject_;
+    Vector2 titlePromptZRange_{};
     std::unique_ptr<Object3d> stageSelectStage1Object_;
     std::unique_ptr<Object3d> stageSelectStage2Object_;
     float stageSelectPulseTimer_ = 0.0f;
@@ -301,11 +307,15 @@ private:
     void UpdateGimmickGuideTextOutline(size_t slot, Object3d& label, float width);
     void DrawGimmickGuideText(size_t slot, Object3d& label);
     std::vector<std::unique_ptr<Object3d>> gimmickGuideCategoryObjects_;
+    std::array<std::unique_ptr<Object3d>, 3> gimmickGuideHeaderObjects_;
+    std::array<Vector2, 3> gimmickGuideHeaderZRanges_{};
     std::unique_ptr<Object3d> pauseRestartObject_;
     std::unique_ptr<Object3d> pauseBackToSelectObject_;
     // プレイ中の進行状況を示す3D目標文字。鍵の取得前後で表示を切り替える。
     std::unique_ptr<Object3d> objectivePickupKeyObject_;
     std::unique_ptr<Object3d> objectiveReachGoalObject_;
+    Vector2 objectivePickupKeyZRange_{};
+    Vector2 objectiveReachGoalZRange_{};
     // ステージ紹介カメラ中に表示するBlender製3D見出し。
     std::unique_ptr<Object3d> stagePreviewObject_;
     // モデル、タイマー、入力受付、描画を専用クラス内へ隠蔽する。
