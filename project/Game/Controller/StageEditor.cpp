@@ -70,12 +70,118 @@ void LoadGameplayTuning(PlayerTuning& player, EnemyTuning& enemy) {
     }
 }
 
+constexpr float kPi = 3.14159265358979323846f;
 constexpr float kTitleGateBurstTime = 0.24f;
-constexpr float kTitleGateSwitchTime = 0.88f;
-constexpr float kTitleGateEndTime = 1.14f;
 constexpr float kTitleGateX = 4.35f;
 constexpr float kTitleGateY = -0.89f;
 constexpr float kTitleGateZ = 23.2f;
+constexpr float kPrismCoverTime = 0.58f;
+constexpr float kPrismSwitchTime = 0.67f;
+constexpr float kPrismRevealTime = 0.76f;
+constexpr float kPrismEndTime = 1.34f;
+
+void DrawPrismWipe(ImDrawList& draw, float x, float y, float width, float height, float time) {
+    constexpr ImU32 mask = IM_COL32(30, 20, 59, 255);
+    const ImVec2 minimum{x, y};
+    const ImVec2 maximum{x + width, y + height};
+    const ImVec2 center{x + width * 0.5f, y + height * 0.5f};
+    const float unit = (std::min)(width, height);
+    draw.PushClipRect(minimum, maximum, true);
+    if (time >= kPrismCoverTime && time <= kPrismRevealTime) {
+        draw.AddRectFilled(minimum, maximum, mask);
+    } else {
+        const bool closing = time < kPrismCoverTime;
+        const float linear = closing ? 1.0f - time / kPrismCoverTime
+            : (time - kPrismRevealTime) / (kPrismEndTime - kPrismRevealTime);
+        const float t = std::clamp(linear, 0.0f, 1.0f);
+        const float aperture = t * t * t;
+        // 閉じるときに90度、開くときにさらに90度。同じ向きへ回り続ける。
+        const float angle = (closing ? 1.0f - t : 1.0f + t) * kPi * 0.5f;
+        const float cs = std::cos(angle);
+        const float sn = std::sin(angle);
+        constexpr float prismAspect = 0.72f;
+        // |dx| / (radius * aspect) + |dy| / radius = 1 がプリズムの輪郭。
+        // 回転角にかかわらず、最大半径で必ず画面の四隅を内包する。
+        const float radius = 0.5f * std::hypot(width, height) *
+            std::hypot(1.0f / prismAspect, 1.0f) + 2.0f;
+        const auto rotate = [&](float dx, float dy) {
+            return ImVec2{center.x + dx * cs - dy * sn, center.y + dx * sn + dy * cs};
+        };
+        const auto corners = [&](float scale) {
+            const float ry = radius * scale;
+            const float rx = ry * prismAspect;
+            return std::array<ImVec2, 4>{{
+                rotate(0.0f, -ry), rotate(rx, 0.0f),
+                rotate(0.0f, ry), rotate(-rx, 0.0f),
+            }};
+        };
+        const auto outside = corners(1.02f);
+        const auto inside = corners(aperture);
+        // 内側は塗らず、遷移前後の実画面をプリズム形の窓から見せる。
+        // 隣接する四角形の継ぎ目に半透明の線が出ないよう、塗りのAAだけ一時的に切る。
+        const ImDrawListFlags flags = draw.Flags;
+        draw.Flags &= ~ImDrawListFlags_AntiAliasedFill;
+        for (size_t i = 0; i < outside.size(); ++i) {
+            const size_t next = (i + 1) % outside.size();
+            draw.AddQuadFilled(outside[i], outside[next], inside[next], inside[i], mask);
+        }
+        draw.Flags = flags;
+        if (aperture > 0.002f) {
+            const float fade = std::clamp(t * 7.0f, 0.0f, 1.0f);
+            const auto rim = [&](ImU32 color, float thickness) {
+                draw.AddQuad(inside[0], inside[1], inside[2], inside[3], color, thickness);
+            };
+            rim(IM_COL32(154, 74, 255, static_cast<int>(46 * fade)), unit * 0.023f);
+            rim(IM_COL32(87, 176, 255, static_cast<int>(110 * fade)), unit * 0.010f);
+            rim(IM_COL32(208, 249, 255, static_cast<int>(245 * fade)), unit * 0.003f);
+
+            // 輪郭に沿って色の違う光を走らせ、回転と別の動きを重ねる。
+            for (int i = 0; i < 4; ++i) {
+                const float along = std::fmod(time * 6.0f + i, 4.0f);
+                const size_t edge = static_cast<size_t>(along);
+                const ImVec2& a = inside[edge];
+                const ImVec2& b = inside[(edge + 1) % inside.size()];
+                const float f = along - static_cast<float>(edge);
+                const ImVec2 head{a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f};
+                draw.AddCircleFilled(head, unit * 0.009f,
+                    IM_COL32(170, 156, 255, static_cast<int>(75 * fade)), 12);
+                draw.AddCircleFilled(head, unit * 0.0035f,
+                    IM_COL32(235, 253, 255, static_cast<int>(255 * fade)), 8);
+            }
+        }
+    }
+    // 全面を覆った瞬間を小さな結晶で印象づけ、開く間に光片を外へ逃がす。
+    // フラッシュでゲーム画面を覆い直さず、装飾は中央付近に留める。
+    if (time >= kPrismCoverTime && time < kPrismRevealTime + 0.34f) {
+        const float bloom = std::clamp((time - kPrismCoverTime) / 0.075f, 0.0f, 1.0f);
+        const float release = std::clamp((time - kPrismRevealTime) / 0.34f, 0.0f, 1.0f);
+        const float opacity = bloom * (1.0f - release) * (1.0f - release);
+        const float ry = unit * 0.080f * bloom * (1.0f + 0.40f * release);
+        const float rx = ry * 0.72f;
+        const ImVec2 top{center.x, center.y - ry}, right{center.x + rx, center.y};
+        const ImVec2 bottom{center.x, center.y + ry}, left{center.x - rx, center.y};
+        const int alpha = static_cast<int>(250 * opacity);
+        draw.AddCircleFilled(center, ry * 1.40f,
+            IM_COL32(126, 84, 255, static_cast<int>(34 * opacity)), 40);
+        draw.AddTriangleFilled(top, right, center, IM_COL32(219, 252, 255, alpha));
+        draw.AddTriangleFilled(right, bottom, center, IM_COL32(87, 172, 255, alpha));
+        draw.AddTriangleFilled(bottom, left, center, IM_COL32(163, 104, 252, alpha));
+        draw.AddTriangleFilled(left, top, center, IM_COL32(128, 230, 255, alpha));
+        draw.AddQuad(top, right, bottom, left, IM_COL32(224, 250, 255, alpha), 2.0f);
+        for (int i = 0; i < 12; ++i) {
+            const float angle = kPi * (static_cast<float>(i) / 6.0f + 0.15f * release);
+            const float speed = 0.19f + 0.09f * (i % 3);
+            const float distance = unit * (0.08f * bloom + speed * release);
+            const float cs = std::cos(angle), sn = std::sin(angle);
+            const ImVec2 head{center.x + cs * distance, center.y + sn * distance};
+            const float length = unit * (0.007f + 0.032f * release);
+            const ImVec2 tail{head.x - cs * length, head.y - sn * length};
+            draw.AddLine(tail, head, i % 2 == 0 ? IM_COL32(126, 225, 255, alpha)
+                : IM_COL32(211, 155, 255, alpha), unit * 0.003f);
+        }
+    }
+    draw.PopClipRect();
+}
 constexpr size_t kGuideOutlineDirections = 8;
 constexpr size_t kGuideNameOutlineSlot = 6;
 constexpr size_t kGuideDetailOutlineSlot = 7;
@@ -90,7 +196,6 @@ void PlaceGuideLabel(Object3d& label, Vector2 localZ, const Vector3& center,
     label.SetScale({scale, depthScale, scale});
 }
 constexpr char kActionParticleDirectory[] = "Resources/Particles/Action";
-constexpr float kPi = 3.14159265358979323846f;
 constexpr float kTitleBounceDuration = 0.22f;
 constexpr float kTitleStorageStart = 0.18f;
 constexpr float kTitleStorageDelay = 0.055f;
@@ -659,19 +764,26 @@ void StageEditor::Update(Input* input) {
 
     constexpr float deltaTime = 1.0f / 60.0f;
     lifeChangeTimer_ = (std::max)(0.0f, lifeChangeTimer_ - deltaTime);
-    if (mode_ == Mode::GamePlay) UpdateGameFlow(input);
+    if (mode_ == Mode::GamePlay) {
+        if (prismTransitionActive_) UpdatePrismTransition(deltaTime);
+        else UpdateGameFlow(input);
+    }
     if (mode_ == Mode::GamePlay && gameFlowState_ == GameFlowState::GimmickGuide) {
         gimmickGuidePulseTimer_ += deltaTime;
     }
     const bool movementHudActive = mode_ == Mode::GamePlay &&
-        gameFlowState_ == GameFlowState::Playing && input != nullptr;
+        gameFlowState_ == GameFlowState::Playing && !prismTransitionActive_ && input != nullptr;
     movementKeyA_ = movementHudActive && input->PushKey(DIK_A);
     movementKeyD_ = movementHudActive && input->PushKey(DIK_D);
     movementKeySpace_ = movementHudActive && input->PushKey(DIK_SPACE);
     if (movementHudActive) {
         movementHudPlayingTime_ += deltaTime;
     }
-    UpdateGoalFireworks(deltaTime);
+    if (!prismTransitionActive_) UpdateGoalFireworks(deltaTime);
+    else if (gameFlowState_ == GameFlowState::Clear && !prismTransitionOnCovered_) {
+        const Camera* camera = object3dCommon_ ? object3dCommon_->GetDefaultCamera() : nullptr;
+        clearPresentation_.Update(deltaTime, camera, false);
+    }
     UpdateTitleDiorama(deltaTime);
     UpdateScreenParticles(deltaTime);
     UpdateTitleStartParticles(deltaTime);
@@ -700,10 +812,11 @@ void StageEditor::Update(Input* input) {
         }
     }
     if (mode_ == Mode::GamePlay && gameFlowState_ == GameFlowState::Playing &&
-        !respawnEffectActive_) UpdateRuntimeObjects(deltaTime);
+        !prismTransitionActive_ && !respawnEffectActive_) UpdateRuntimeObjects(deltaTime);
     for (auto& object:tileObjects_) if(object) object->Update();
     for (auto& object:objects_) if(object) object->Update();
-    if (mode_ == Mode::GamePlay && gameFlowState_ == GameFlowState::Playing) {
+    if (mode_ == Mode::GamePlay && gameFlowState_ == GameFlowState::Playing &&
+        !prismTransitionActive_) {
         // Count playable frames only; freeze at goal contact, before the exit animation.
         if (!goalReached_) ++clearPlayFrames_;
         UpdatePlayer(input);
@@ -2381,45 +2494,11 @@ void StageEditor::DrawGameView(float x,float y,float width,float height) {
             IM_COL32(205, 239, 255, 235), "AIR DASH: SHIFT / RB");
     }
 
-#ifdef PLAYER_RELEASE
     if (titleGateTransition_ > 0.0f) {
-        const float time = titleGateTransition_;
-        const auto ease = [](float value) {
-            const float t = std::clamp(value, 0.0f, 1.0f);
-            return t * t * (3.0f - 2.0f * t);
-        };
-        draw->PushClipRect({x, y}, {x + width, y + height}, true);
-        if (gameFlowState_ == GameFlowState::Title) {
-            if (const Camera* camera = object3dCommon_ ? object3dCommon_->GetDefaultCamera() : nullptr) {
-                const Vector3 eye = camera->GetTranslate();
-                const Vector4 clip = TransformPoint4(
-                    {eye.x + kTitleGateX - 0.10f, eye.y + kTitleGateY + 0.17f,
-                        eye.z + kTitleGateZ - 0.24f, 1.0f}, camera->GetViewProjectionMatrix());
-                if (clip.w > 0.001f) {
-                    const ImVec2 center{x + (0.5f + 0.5f * clip.x / clip.w) * width,
-                        y + (0.5f - 0.5f * clip.y / clip.w) * height};
-                    const float energy = ease((time - 0.08f) / 0.23f);
-                    const float radius = height * (0.019f + 0.18f * ease(time / 0.70f));
-                    for (int i = 10; i >= 1; --i) {
-                        const float step = i / 10.0f;
-                        draw->AddCircleFilled(center, radius * step,
-                            IM_COL32(105, 222, 255, static_cast<int>(energy * (9.0f + 16.0f * (1.0f - step)))), 48);
-                    }
-                    const float core = height * (0.009f + 0.020f * energy);
-                    draw->AddQuadFilled({center.x, center.y - core * 1.65f},
-                        {center.x + core, center.y}, {center.x, center.y + core * 1.65f},
-                        {center.x - core, center.y}, IM_COL32(240, 253, 255, static_cast<int>(225.0f * energy)));
-                }
-            }
-        }
-        const float veil = time < kTitleGateSwitchTime
-            ? ease((time - 0.51f) / (kTitleGateSwitchTime - 0.51f))
-            : 1.0f - ease((time - kTitleGateSwitchTime) / (kTitleGateEndTime - kTitleGateSwitchTime));
-        draw->AddRectFilled({x, y}, {x + width, y + height},
-            IM_COL32(222, 246, 255, static_cast<int>(255.0f * veil)));
-        draw->PopClipRect();
+        DrawPrismWipe(*draw, x, y, width, height, titleGateTransition_);
+    } else if (prismTransitionActive_) {
+        DrawPrismWipe(*draw, x, y, width, height, prismTransitionTime_);
     }
-#endif
 
     // 小型ブロックが画面奥から飛来して一枚の壁を組み上げ、完全に隠れた瞬間に
     // ステージへ切り替える。後半は壁を奥へ崩し、隙間からプレイ画面を公開する。
@@ -2750,6 +2829,8 @@ void StageEditor::EraseTile(int gridX, int gridY) {
 // 注意事項: 必要に応じて範囲制限や依存データの再計算も行う。
 void StageEditor::SetMode(Mode mode){
     if(mode_==mode)return;
+    prismTransitionActive_ = false;
+    prismTransitionOnCovered_ = {};
     mode_=mode;
     if (mode_ == Mode::GamePlay) { ResetPlayer(); gameFlowState_=GameFlowState::Title; RefreshSaveDataAvailability(); }
     status_=mode==Mode::Editor?"EditorMode enabled":"GamePlayMode enabled";
@@ -2764,6 +2845,26 @@ void StageEditor::OpenGimmickGuide(bool fromPlaying) {
     selectedGimmickGuideEntry_ = 0;
     gimmickGuidePulseTimer_ = 0.0f;
     gameFlowState_ = GameFlowState::GimmickGuide;
+}
+
+void StageEditor::BeginPrismTransition(std::function<void()> onCovered) {
+    if (prismTransitionActive_) return;
+    prismTransitionOnCovered_ = std::move(onCovered);
+    prismTransitionTime_ = 0.0f;
+    prismTransitionActive_ = true;
+}
+
+void StageEditor::UpdatePrismTransition(float deltaTime) {
+    prismTransitionTime_ += deltaTime;
+    if (prismTransitionTime_ >= kPrismSwitchTime && prismTransitionOnCovered_) {
+        // リセットや読込を伴う切替も、全面が覆われた時点で一度だけ実行する。
+        auto onCovered = std::move(prismTransitionOnCovered_);
+        prismTransitionOnCovered_ = {};
+        onCovered();
+    }
+    if (prismTransitionTime_ >= kPrismEndTime) {
+        prismTransitionActive_ = false;
+    }
 }
 
 void StageEditor::UpdateGameFlow(Input* input) {
@@ -2830,32 +2931,42 @@ void StageEditor::UpdateGameFlow(Input* input) {
             input->TriggerKey(DIK_SPACE) ||
             input->TriggerGamepadButton(XINPUT_GAMEPAD_A);
         if (gimmickGuideFromPlaying_ && (tabPressed || escapePressed)) {
-            gameFlowState_ = GameFlowState::Playing;
-            gimmickGuideFromPlaying_ = false;
-            status_ = "Gimmick guide closed";
+            BeginPrismTransition([this] {
+                gameFlowState_ = GameFlowState::Playing;
+                gimmickGuideFromPlaying_ = false;
+                suppressStartJumpUntilReleased_ = true;
+                status_ = "Gimmick guide closed";
+            });
         } else if (!gimmickGuideFromPlaying_ && escapePressed) {
-            gameFlowState_ = GameFlowState::StageSelect;
-            status_ = "Returned to stage select";
+            BeginPrismTransition([this] {
+                gameFlowState_ = GameFlowState::StageSelect;
+                status_ = "Returned to stage select";
+            });
         } else if (!gimmickGuideFromPlaying_ && acceptGuide) {
-            // ステージは既にロード済み。従来のブロック壁遷移へ接続する。
-            gameFlowState_ = GameFlowState::StageSelect;
-            startTransitionActive_ = true;
-            startTransitionContinue_ = false;
-            suppressStartJumpUntilReleased_ = true;
-            status_ = "Gimmick guide accepted";
+            BeginPrismTransition([this] {
+                gameFlowState_ = GameFlowState::IntroCamera;
+                introCameraTimer_ = 0.0f;
+                suppressStartJumpUntilReleased_ = true;
+                status_ = "Gimmick guide accepted";
+            });
         }
         return;
     }
 
     if (gameFlowState_ == GameFlowState::Playing && input->TriggerKey(DIK_TAB)) {
-        OpenGimmickGuide(true);
-        status_ = "Gimmick guide opened";
+        BeginPrismTransition([this] {
+            OpenGimmickGuide(true);
+            status_ = "Gimmick guide opened";
+        });
         return;
     }
 #ifdef PLAYER_RELEASE
     if (escapePressed && gameFlowState_ == GameFlowState::Pause) {
-        gameFlowState_ = pauseReturnState_;
-        status_ = "Pause closed";
+        BeginPrismTransition([this] {
+            gameFlowState_ = pauseReturnState_;
+            suppressStartJumpUntilReleased_ = true;
+            status_ = "Pause closed";
+        });
         return;
     }
     if (escapePressed &&
@@ -2865,21 +2976,26 @@ void StageEditor::UpdateGameFlow(Input* input) {
         pauseReturnState_ = gameFlowState_;
         selectedPauseOption_ = 0;
         pauseMenuPulseTimer_ = 0.0f;
-        gameFlowState_ = GameFlowState::Pause;
-        status_ = "Pause opened";
+        BeginPrismTransition([this] {
+            gameFlowState_ = GameFlowState::Pause;
+            status_ = "Pause opened";
+        });
         return;
     }
 #endif
     // セレクトや遷移中からのEscは従来どおりタイトルへ戻す。
     if ((gameFlowState_ != GameFlowState::Title || startTransitionActive_) && escapePressed) {
-        ResetRuntimeState();
-        gameFlowState_ = GameFlowState::Title;
-        titleLetterAnimationTimer_ = 0.0f;
-        titlePromptBlinkTimer_ = 0.0f;
-        titleAmbientBlockTimer_ = 0.0f;
-        titleStartParticles_.clear();
-        RefreshSaveDataAvailability();
-        status_ = "Returned to title";
+        if (titleGateTransition_ > 0.0f) return;
+        BeginPrismTransition([this] {
+            ResetRuntimeState();
+            gameFlowState_ = GameFlowState::Title;
+            titleLetterAnimationTimer_ = 0.0f;
+            titlePromptBlinkTimer_ = 0.0f;
+            titleAmbientBlockTimer_ = 0.0f;
+            titleStartParticles_.clear();
+            RefreshSaveDataAvailability();
+            status_ = "Returned to title";
+        });
         return;
     }
 
@@ -2898,23 +3014,27 @@ void StageEditor::UpdateGameFlow(Input* input) {
             input->TriggerKey(DIK_SPACE) ||
             input->TriggerGamepadButton(XINPUT_GAMEPAD_A);
         if (pauseAccept && selectedPauseOption_ == 0) {
-            const auto& stage = GetReleaseStage(selectedReleaseStage_);
-            if (LoadStage(stage.path)) {
-                gameFlowState_ = GameFlowState::Countdown;
-                startCountdownTimer_ = 0.0f;
-                countdownImpactBeat_ = -1;
-                countdownImpactEmitted_ = false;
-                suppressStartJumpUntilReleased_ = true;
-                status_ = std::string("Restarted: ") + stage.label;
-            } else {
-                gameFlowState_ = GameFlowState::Pause;
-                ShowRuntimeMessage("STAGE LOAD FAILED", 1.5f);
-            }
+            BeginPrismTransition([this] {
+                const auto& stage = GetReleaseStage(selectedReleaseStage_);
+                if (LoadStage(stage.path)) {
+                    gameFlowState_ = GameFlowState::Countdown;
+                    startCountdownTimer_ = 0.0f;
+                    countdownImpactBeat_ = -1;
+                    countdownImpactEmitted_ = false;
+                    suppressStartJumpUntilReleased_ = true;
+                    status_ = std::string("Restarted: ") + stage.label;
+                } else {
+                    gameFlowState_ = GameFlowState::Pause;
+                    ShowRuntimeMessage("STAGE LOAD FAILED", 1.5f);
+                }
+            });
         } else if (pauseAccept && selectedPauseOption_ == 1) {
-            ResetRuntimeState();
-            gameFlowState_ = GameFlowState::StageSelect;
-            stageSelectPulseTimer_ = 0.0f;
-            status_ = "Returned to stage select";
+            BeginPrismTransition([this] {
+                ResetRuntimeState();
+                gameFlowState_ = GameFlowState::StageSelect;
+                stageSelectPulseTimer_ = 0.0f;
+                status_ = "Returned to stage select";
+            });
         }
         return;
     }
@@ -2949,13 +3069,13 @@ void StageEditor::UpdateGameFlow(Input* input) {
         if (previous < kTitleGateBurstTime && titleGateTransition_ >= kTitleGateBurstTime) {
             EmitTitleStartParticles(true);
         }
-        if (previous < kTitleGateSwitchTime && titleGateTransition_ >= kTitleGateSwitchTime) {
+        if (previous < kPrismSwitchTime && titleGateTransition_ >= kPrismSwitchTime) {
             gameFlowState_ = GameFlowState::StageSelect;
             stageSelectPulseTimer_ = 0.0f;
             titleStartParticles_.clear();
             status_ = "Stage select opened";
         }
-        if (titleGateTransition_ >= kTitleGateEndTime) titleGateTransition_ = 0.0f;
+        if (titleGateTransition_ >= kPrismEndTime) titleGateTransition_ = 0.0f;
         return;
     }
     if (gameFlowState_ == GameFlowState::StageSelect) {
@@ -2978,16 +3098,18 @@ void StageEditor::UpdateGameFlow(Input* input) {
             input->TriggerKey(DIK_SPACE) ||
             input->TriggerGamepadButton(XINPUT_GAMEPAD_A);
         if (selectAccept) {
-            const auto& stage = GetReleaseStage(selectedReleaseStage_);
-            if (LoadStage(stage.path)) {
-                // ロード後に登場ギミックを確認し、決定後に従来の遷移へ進む。
-                OpenGimmickGuide(false);
-                suppressStartJumpUntilReleased_ = true;
-                status_ = std::string("Release stage selected: ") +
-                    stage.label;
-            } else {
-                ShowRuntimeMessage("STAGE LOAD FAILED", 1.5f);
-            }
+            BeginPrismTransition([this] {
+                const auto& stage = GetReleaseStage(selectedReleaseStage_);
+                if (LoadStage(stage.path)) {
+                    // ロード後に登場ギミックを確認し、決定後に従来の遷移へ進む。
+                    OpenGimmickGuide(false);
+                    suppressStartJumpUntilReleased_ = true;
+                    status_ = std::string("Release stage selected: ") +
+                        stage.label;
+                } else {
+                    ShowRuntimeMessage("STAGE LOAD FAILED", 1.5f);
+                }
+            });
         }
         return;
     }
@@ -3042,14 +3164,16 @@ void StageEditor::UpdateGameFlow(Input* input) {
             gameOverExitTimer_ += deltaTime;
             if (gameOverExitTimer_ >= kGameOverExitDuration) {
                 // 壁が外側へ崩れ切ってからランタイムを戻し、場面転換を明確にする。
-                ResetRuntimeState();
-                gameFlowState_ = GameFlowState::Countdown;
-                startCountdownTimer_ = 0.0f;
-                countdownImpactBeat_ = -1;
-                countdownImpactEmitted_ = false;
-                suppressStartJumpUntilReleased_ = true;
-                gameOverExitActive_ = false;
-                gameOverExitTimer_ = 0.0f;
+                BeginPrismTransition([this] {
+                    ResetRuntimeState();
+                    gameFlowState_ = GameFlowState::Countdown;
+                    startCountdownTimer_ = 0.0f;
+                    countdownImpactBeat_ = -1;
+                    countdownImpactEmitted_ = false;
+                    suppressStartJumpUntilReleased_ = true;
+                    gameOverExitActive_ = false;
+                    gameOverExitTimer_ = 0.0f;
+                });
             }
             return;
         }
@@ -3098,9 +3222,11 @@ void StageEditor::UpdateGameFlow(Input* input) {
         const Camera* camera = object3dCommon_ ? object3dCommon_->GetDefaultCamera() : nullptr;
         clearPresentation_.Update(deltaTime, camera, input->TriggerKey(DIK_RETURN));
         if (clearPresentation_.IsExitComplete()) {
-            ResetRuntimeState();
-            gameFlowState_ = GameFlowState::StageSelect;
-            status_ = "Returned to stage select after clear";
+            BeginPrismTransition([this] {
+                ResetRuntimeState();
+                gameFlowState_ = GameFlowState::StageSelect;
+                status_ = "Returned to stage select after clear";
+            });
         }
     }
 }
@@ -3356,9 +3482,9 @@ void StageEditor::UpdateRespawnEffect(float deltaTime) {
             gameOverTimer_ = 0.0f;
             gameOverExitActive_ = false;
             gameOverExitTimer_ = 0.0f;
-            gameFlowState_ = GameFlowState::GameOver;
             runtimeMessage_.clear();
             runtimeMessageTimer_ = 0.0f;
+            BeginPrismTransition([this] { gameFlowState_ = GameFlowState::GameOver; });
             return;
         }
         RespawnPlayer(false);
@@ -4322,11 +4448,13 @@ void StageEditor::UpdateGoalFireworks(float deltaTime) {
             stageTwoUnlocked_ = true;
             stageTwoUnlockTime_ = kStageUnlockDuration;
         }
-        gameFlowState_ = GameFlowState::Clear;
         const uint64_t elapsed = clearPlayFrames_ * 100 / 60;
         const auto record = RecordCourseTime(knownStage ? stage->recordFile : nullptr, elapsed);
-        clearPresentation_.Start(elapsed, knownStage ? stage->course : Course::Other,
-            record.best, record.improved);
+        const auto course = knownStage ? stage->course : Course::Other;
+        BeginPrismTransition([this, elapsed, course, record] {
+            gameFlowState_ = GameFlowState::Clear;
+            clearPresentation_.Start(elapsed, course, record.best, record.improved);
+        });
     }
 }
 
