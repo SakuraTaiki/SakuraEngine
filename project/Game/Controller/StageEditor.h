@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -145,6 +146,8 @@ private:
         float rectHeight
     );
     void DrawGridOverlay(float rectX, float rectY, float rectWidth, float rectHeight);
+    void BeginPrismTransition(std::function<void()> onCovered);
+    void UpdatePrismTransition(float deltaTime);
     bool MouseToGrid(
         float mouseX,
         float mouseY,
@@ -325,6 +328,9 @@ private:
     std::unique_ptr<Object3d> titleDioramaGate_;
     std::unique_ptr<Object3d> titleDioramaDoor_;
     float titleGateTransition_ = 0.0f;
+    float prismTransitionTime_ = 0.0f;
+    bool prismTransitionActive_ = false;
+    std::function<void()> prismTransitionOnCovered_;
     std::unique_ptr<Object3d> titleDioramaRunner_;
     std::unique_ptr<Object3d> titleDioramaJet_;
     float titleDioramaTime_ = 0.0f;
