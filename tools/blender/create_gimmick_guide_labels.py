@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import math
+import sys
 import bpy
 
 
@@ -73,23 +74,28 @@ def make_material(image):
     return material
 
 
-def create_label(name, body, material, target_width):
+def create_label(name, body, material, target_width, *, header=False, objective=False, prompt=False):
     bpy.ops.object.text_add(location=(0, 0, 0))
     text = bpy.context.object
     text.name = name
     text.data.body = body
-    selected_font = COMPLEX_GLYPH_FONT if "往" in body else FONT
+    selected_font = COMPLEX_GLYPH_FONT if objective or "往" in body else FONT
+    if prompt:
+        selected_font = Path("C:/Windows/Fonts/arialbd.ttf")
     if selected_font.exists():
         text.data.font = bpy.data.fonts.load(str(selected_font))
     text.data.align_x = "CENTER"
     text.data.align_y = "CENTER"
     text.data.size = 1.0
+    if objective or prompt:
+        text.data.space_character = 1.08
+        text.data.resolution_u = 8
     # 複数の独立輪郭を持つ漢字では、微小なoffsetでも輪郭が交差して
     # 部首単位で面が欠けるため、太さはフォント本来の字形だけで確保する。
     text.data.offset = 0.0
     # 側面が黒く目立たない範囲で奥行きと面取りを少し増やす。
-    text.data.extrude = 0.010
-    text.data.bevel_depth = 0.001
+    text.data.extrude = 0.095 if objective or prompt else 0.075 if header else 0.010
+    text.data.bevel_depth = 0.003 if header else 0.001
     text.data.bevel_resolution = 1
     text.data.fill_mode = "BOTH"
     text.data.materials.append(material)
@@ -108,8 +114,20 @@ def create_label(name, body, material, target_width):
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=False)
 
     uv = text.data.uv_layers.active or text.data.uv_layers.new(name="UVMap")
-    for loop in uv.data:
-        loop.uv = (0.5, 0.5)
+    for polygon in text.data.polygons:
+        # 見出しは1枚のテクスチャ内の明るい正面・中間色の面取り・濃い側面を使い分ける。
+        facing = abs(polygon.normal.y)
+        u = (1 / 6 if facing > 0.98 else 0.5 if facing > 0.2 else 5 / 6) if header else 0.5
+        for index in polygon.loop_indices:
+            uv.data[index].uv = (u, 0.5)
+    if header:
+        # 正面を傾けず、奥行きに応じて背面を右下へ送る。字面の水平線は変形しない。
+        front = min(vertex.co.y for vertex in text.data.vertices)
+        for vertex in text.data.vertices:
+            depth = vertex.co.y - front
+            vertex.co.x += depth * 0.65
+            vertex.co.z += depth * 0.45
+        text.data.update()
     return text
 
 
@@ -129,6 +147,39 @@ def export_one(model, name):
 
 
 clear_scene()
+if any(flag in sys.argv for flag in ("--headers-only", "--objectives-only", "--prompt-only")):
+    # 見出しだけを追加し、既存のカテゴリ・説明用アセットには触れない。
+    objective = "--objectives-only" in sys.argv
+    prompt = "--prompt-only" in sys.argv
+    if objective:
+        OUT = ROOT / "project" / "Resources" / "UI" / "Objective"
+    elif prompt:
+        OUT = ROOT / "project" / "Resources" / "Title"
+    image = bpy.data.images.new("GimmickGuideHeaderTones", width=96, height=32, alpha=True)
+    tones = ((0.98, 0.99, 1.0, 1.0), (0.66, 0.78, 0.94, 1.0), (0.29, 0.42, 0.71, 1.0))
+    image.pixels = [channel for _ in range(32) for x in range(96) for channel in tones[x // 32]]
+    texture_name = "objective_prism_tones.png" if objective else (
+        "press_enter_prism_tones.png" if prompt else "guide_header_tones.png")
+    image.filepath_raw = str(OUT / texture_name)
+    image.file_format = "PNG"
+    image.save()
+    material = make_material(image)
+    labels = (
+        ("objective_pickup_key", "鍵を拾え"),
+        ("objective_reach_goal", "ゴールを目指せ"),
+    ) if objective else (("press_enter", "PRESS ENTER"),) if prompt else (
+        ("guide_header", "GIMMICK GUIDE"),
+        ("guide_stage1", "STAGE 1 GIMMICKS"),
+        ("guide_stage2", "STAGE 2 GIMMICKS"),
+    )
+    for name, label in labels:
+        model = create_label(name, label, material, 6.00 if objective or prompt else 4.60,
+                             header=True, objective=objective, prompt=prompt)
+        if prompt:
+            bpy.context.preferences.filepaths.save_version = 0
+            bpy.ops.wm.save_as_mainfile(filepath=str(OUT / "press_enter.blend"))
+        export_one(model, name)
+    sys.exit(0)
 image = make_texture()
 material = make_material(image)
 for label_name, (label_title, label_detail) in LABELS.items():

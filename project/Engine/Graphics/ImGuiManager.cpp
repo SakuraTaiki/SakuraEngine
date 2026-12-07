@@ -7,6 +7,7 @@
 #include "externals/imgui/imgui_impl_dx12.h"
 
 #include "externals/imgui/ImGuizmo.h"
+#include <filesystem>
 
 #endif
 
@@ -28,6 +29,22 @@ void ImGuiManager::Initialize(
     ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+
+    // ガイドの日本語をOSのフォントから追加する。フォント自体は同梱しない。
+    char windowsDirectory[MAX_PATH]{};
+    const UINT directoryLength = GetWindowsDirectoryA(windowsDirectory, MAX_PATH);
+    if (directoryLength > 0 && directoryLength < MAX_PATH) {
+        const auto fontPath = std::filesystem::path(windowsDirectory) / "Fonts" / "meiryo.ttc";
+        std::error_code error;
+        if (std::filesystem::is_regular_file(fontPath, error)) {
+            io.Fonts->AddFontDefault();
+            ImFontConfig hintFont{};
+            hintFont.MergeMode = true;
+            // 既定フォントは基準サイズを暗黙指定するため、追加側も同じ方式にする。
+            io.Fonts->AddFontFromFileTTF(fontPath.string().c_str(), 0.0f, &hintFont,
+                io.Fonts->GetGlyphRangesJapanese());
+        }
+    }
 
     ImGui::StyleColorsDark();
 

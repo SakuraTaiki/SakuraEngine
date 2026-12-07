@@ -184,7 +184,8 @@ void DrawPrismWipe(ImDrawList& draw, float x, float y, float width, float height
 }
 constexpr size_t kGuideOutlineDirections = 8;
 constexpr size_t kGuideNameOutlineSlot = 6;
-constexpr size_t kGuideDetailOutlineSlot = 7;
+constexpr size_t kGuideHeaderOutlineSlot = 7;
+constexpr size_t kGuideStageOutlineSlot = 8;
 
 // The guide faces the camera with a 90-degree X rotation: local Z is screen height.
 void PlaceGuideLabel(Object3d& label, Vector2 localZ, const Vector3& center,
@@ -291,6 +292,17 @@ constexpr GuideEntryData kGuideEntries[] = {
         GuideTransform{{0, -0.69f * 0.37f, 0}, {0, -0.14f, 0}, {0.69f, 0.69f, 0.69f * 0.72f}}},
 };
 constexpr size_t kGuideEntryCount = std::size(kGuideEntries);
+constexpr const char* kGuideDetails[][2] = {
+    {"乗ると床が揺れ、\n少し遅れて落ちます。", "The floor shakes underfoot,\nthen drops."},
+    {"台に乗ると、\n高く跳び上がります。", "Step on the pad\nto launch upward."},
+    {"拾った鍵で、\n鍵付きドアを開けられます。", "Pick up the key\nto open a locked door."},
+    {"鍵を持って近づくと、\nドアが開きます。", "Approach with a key\nto open the door."},
+    {"地面を往復します。\n動きを見て飛び越えましょう。", "It patrols the ground.\nTime your jump to clear it."},
+    {"空中を移動します。\nジャンプするときは注意。", "It moves through the air.\nWatch its path when jumping."},
+    {"旗に触れると、\n復活する場所が変わります。", "Touch the flag\nto set a respawn point."},
+    {"ゴールにたどり着くと、\nステージクリアです。", "Reach the goal\nto clear the stage."},
+};
+static_assert(std::size(kGuideDetails) == kGuideEntryCount);
 
 using Flow = StageEditor::GameFlowState;
 struct ScreenParticleCue {
@@ -487,6 +499,9 @@ void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture
         return CreateUnlitObject(ModelManager::Load(directory, fileName));
     };
     titlePromptObject_ = createUnlitAsset("Resources/Title", "press_enter.obj");
+    if (const auto* model = titlePromptObject_->GetModel()) {
+        titlePromptZRange_ = model->GetLocalZRange();
+    }
     stageSelectStage1Object_ = createUnlitAsset(
         "Resources/UI/StageSelect", "stage_1.obj");
     stageSelectStage2Object_ = createUnlitAsset(
@@ -505,18 +520,28 @@ void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture
         "Resources/UI/Objective", "objective_pickup_key.obj");
     objectiveReachGoalObject_ = createUnlitAsset(
         "Resources/UI/Objective", "objective_reach_goal.obj");
+    if (const auto* model = objectivePickupKeyObject_->GetModel()) {
+        objectivePickupKeyZRange_ = model->GetLocalZRange();
+    }
+    if (const auto* model = objectiveReachGoalObject_->GetModel()) {
+        objectiveReachGoalZRange_ = model->GetLocalZRange();
+    }
     stagePreviewObject_ = createUnlitAsset(
         "Resources/UI/StagePreview", "stage_preview.obj");
     clearPresentation_.Initialize(object3dCommon_, environmentTexture_);
-    for (const char* suffix : {"_name.obj", "_detail.obj"}) {
-        for (const auto& entry : kGuideEntries) {
-            const std::string file = std::string(entry.labelStem) + suffix;
-            gimmickGuideTextObjects_.push_back(createUnlitAsset("Resources/UI/GimmickGuide", file.c_str()));
-            const auto* model = gimmickGuideTextObjects_.back()->GetModel();
-            gimmickGuideTextZRanges_.push_back(model ? model->GetLocalZRange() : Vector2{});
-        }
+    for (const auto& entry : kGuideEntries) {
+        const std::string file = std::string(entry.labelStem) + "_name.obj";
+        gimmickGuideTextObjects_.push_back(createUnlitAsset("Resources/UI/GimmickGuide", file.c_str()));
+        const auto* model = gimmickGuideTextObjects_.back()->GetModel();
+        gimmickGuideTextZRanges_.push_back(model ? model->GetLocalZRange() : Vector2{});
     }
-    for (size_t i = 0; i < (kGuideDetailOutlineSlot + 1) * kGuideOutlineDirections; ++i) {
+    constexpr const char* headerFiles[] = {"guide_header.obj", "guide_stage1.obj", "guide_stage2.obj"};
+    for (size_t i = 0; i < std::size(headerFiles); ++i) {
+        auto& header = gimmickGuideHeaderObjects_[i];
+        header = createUnlitAsset("Resources/UI/GimmickGuide", headerFiles[i]);
+        if (const auto* model = header->GetModel()) gimmickGuideHeaderZRanges_[i] = model->GetLocalZRange();
+    }
+    for (size_t i = 0; i < (kGuideStageOutlineSlot + 1) * kGuideOutlineDirections; ++i) {
         auto outline = std::make_unique<Object3d>();
         outline->Initialize(object3dCommon_);
         outline->SetEnableLighting(false);
@@ -738,6 +763,7 @@ void StageEditor::Finalize() {
     gimmickGuideTextObjects_.clear();
     gimmickGuideTextOutlineObjects_.clear();
     gimmickGuideCategoryObjects_.clear();
+    for (auto& header : gimmickGuideHeaderObjects_) header.reset();
     gimmickGuideCategoryZRanges_.clear();
     gimmickGuideTextZRanges_.clear();
     countdownDigitObjects_.clear();
@@ -763,6 +789,12 @@ void StageEditor::Update(Input* input) {
     }
 
     constexpr float deltaTime = 1.0f / 60.0f;
+    if (fallingFloorHintTime_ > 0.0f) {
+        // 閉じる入力はこの小窓だけで消費し、同じフレームでポーズを開かない。
+        if (input && input->TriggerKey(DIK_ESCAPE)) CloseFallingFloorHint();
+        else fallingFloorHintTime_ += deltaTime;
+        return;
+    }
     lifeChangeTimer_ = (std::max)(0.0f, lifeChangeTimer_ - deltaTime);
     if (mode_ == Mode::GamePlay) {
         if (prismTransitionActive_) UpdatePrismTransition(deltaTime);
@@ -821,6 +853,7 @@ void StageEditor::Update(Input* input) {
         if (!goalReached_) ++clearPlayFrames_;
         UpdatePlayer(input);
     }
+    UpdateFallingFloorHint(deltaTime);
     if(cursorObject_ && mode_==Mode::Editor) {
         Placement preview{};
         preview.itemId = selectedItemId_;
@@ -963,20 +996,18 @@ void StageEditor::Update(Input* input) {
         Camera* camera = object3dCommon_ ? object3dCommon_->GetDefaultCamera() : nullptr;
         if (camera) {
             const Vector3& cameraPosition = camera->GetTranslate();
-            titlePromptObject_->SetPosition({
-                cameraPosition.x,
-                // 現在のカメラ距離と720px基準の表示範囲では、約2.8ワールド単位が
-                // 画面上のおよそ200pxに相当するため、従来位置からその分だけ下げる。
-                cameraPosition.y - 2.95f +
-                    std::sin(titlePromptBlinkTimer_ * (2.0f * kPi / 2.2f)) * 0.15f,
-                cameraPosition.z + 21.8f
-            });
-            // ゲーム名と同じ座標変換を適用し、正面から正しく読める向きにする。
-            titlePromptObject_->SetRotation({kPi * 0.5f, 0.0f, 0.0f});
-            titlePromptObject_->SetScale({-1.0f, 1.0f, 1.0f});
+            constexpr float depth = 21.8f;
+            const float halfHeight = std::tan(camera->GetFovY() * 0.5f) * depth;
+            const float viewWidth = 2.0f * halfHeight * camera->GetAspectRatio();
+            const float meshHeight = (std::max)(titlePromptZRange_.y - titlePromptZRange_.x, 0.001f);
+            const float scale = (std::min)(halfHeight * 0.148f / meshHeight, viewWidth * 0.43f / 6.2f);
+            const float bob = std::sin(titlePromptBlinkTimer_ * (2.0f * kPi / 2.2f)) * 0.10f;
+            PlaceGuideLabel(*titlePromptObject_, titlePromptZRange_,
+                {cameraPosition.x, cameraPosition.y - halfHeight * 0.60f + bob, cameraPosition.z + depth},
+                meshHeight * scale, scale, scale);
 
             // 約1.6秒周期で明暗を滑らかに往復させる。
-            // 完全に消さず最低25%を残し、入力案内を見失わないようにする。
+            // 側面の奥行きも見えるよう、明滅で文字を暗くしすぎない。
             constexpr float blinkCycleSeconds = 1.6f;
             const float wave = 0.5f + 0.5f * std::sin(
                 titlePromptBlinkTimer_ * (2.0f * kPi / blinkCycleSeconds)
@@ -987,9 +1018,9 @@ void StageEditor::Update(Input* input) {
                     0.0f,
                     1.0f)
                 : 1.0f;
-            const float alpha = (0.25f + wave * 0.75f) * transitionFade;
+            const float alpha = (0.48f + wave * 0.52f) * transitionFade;
             // 入力案内はタイトルより一段鮮やかなシアンにし、視線の優先順位を作る。
-            titlePromptObject_->SetColor({0.30f, 0.90f, 1.0f, alpha});
+            titlePromptObject_->SetColor({0.56f, 0.94f, 1.0f, alpha});
             titlePromptObject_->Update();
         }
     } else {
@@ -1094,18 +1125,22 @@ void StageEditor::Update(Input* input) {
             const float appear = std::clamp(objectiveTransitionTimer_ / 0.34f, 0.0f, 1.0f);
             const float eased = 1.0f - std::pow(1.0f - appear, 3.0f);
             const float pulse = 0.5f + 0.5f * std::sin(runtimeTime_ * 3.2f);
-            const float baseScale = showPickupKey ? 0.78f : 0.70f;
-            const float scale = baseScale * (0.72f + eased * 0.28f) * (1.0f + pulse * 0.025f);
-            objective->SetPosition({
-                cameraPosition.x,
-                cameraPosition.y + 3.65f + (1.0f - eased) * 0.28f,
-                cameraPosition.z + 21.35f + (1.0f - eased) * 2.2f
-            });
-            objective->SetRotation({kPi * 0.5f, 0.0f, 0.0f});
-            objective->SetScale({-scale, scale, scale});
+            constexpr float baseDepth = 21.35f;
+            const float depth = baseDepth + (1.0f - eased) * 2.2f;
+            const float halfHeight = std::tan(camera->GetFovY() * 0.5f) * depth;
+            const float viewWidth = 2.0f * halfHeight * camera->GetAspectRatio();
+            const Vector2& range = showPickupKey ? objectivePickupKeyZRange_ : objectiveReachGoalZRange_;
+            const float localHeight = (std::max)(range.y - range.x, 0.001f);
+            // 文字モデルの幅と側面の張り出しを制限し、縦横比は変えない。
+            const float baseScale = (std::min)(halfHeight * 0.125f / localHeight, viewWidth * 0.52f / 6.2f);
+            const float scale = baseScale * (0.76f + eased * 0.24f) * (1.0f + pulse * 0.015f);
+            PlaceGuideLabel(*objective, range,
+                {cameraPosition.x, cameraPosition.y + halfHeight * (0.77f + (1.0f - eased) * 0.05f),
+                    cameraPosition.z + depth},
+                localHeight * scale, scale, scale);
             objective->SetColor(showPickupKey
-                ? Vector4{1.0f, 0.72f + pulse * 0.12f, 0.12f, eased}
-                : Vector4{0.30f, 0.90f + pulse * 0.08f, 1.0f, eased});
+                ? Vector4{1.0f, 0.80f + pulse * 0.08f, 0.32f, eased}
+                : Vector4{0.52f, 0.91f + pulse * 0.07f, 1.0f, eased});
             objective->Update();
         }
     } else {
@@ -1115,11 +1150,34 @@ void StageEditor::Update(Input* input) {
 
     if (mode_ == Mode::GamePlay && gameFlowState_ == GameFlowState::GimmickGuide &&
         gimmickGuideIconObjects_.size() == kGuideEntryCount && gimmickGuideThumbnailObjects_.size() == kGuideEntryCount &&
-        gimmickGuideTextObjects_.size() == 2 * kGuideEntryCount && gimmickGuideCategoryObjects_.size() >= 6) {
+        gimmickGuideTextObjects_.size() == kGuideEntryCount && gimmickGuideCategoryObjects_.size() >= 6) {
         Camera* camera = object3dCommon_ ? object3dCommon_->GetDefaultCamera() : nullptr;
         if (camera) {
             const Vector3& cameraPosition = camera->GetTranslate();
             // 全ステージ共通の実装ギミック図鑑。カテゴリ順に並べる。
+            constexpr float headerDepth = 21.25f;
+            const float halfHeight = std::tan(camera->GetFovY() * 0.5f) * headerDepth;
+            const float viewWidth = 2.0f * halfHeight * camera->GetAspectRatio();
+            const size_t stageHeader = 1 + static_cast<size_t>(std::clamp(selectedReleaseStage_, 0, 1));
+            const auto placeHeader = [&](size_t index, size_t outline, float screenY,
+                float heightRatio, float widthRatio, const Vector4& color) {
+                auto& header = gimmickGuideHeaderObjects_[index];
+                if (!header || !header->GetModel()) return;
+                const Vector2& range = gimmickGuideHeaderZRanges_[index];
+                const float localHeight = range.y - range.x;
+                if (localHeight <= 0.001f) return;
+                // 4.60幅の字面と側面の張り出しを含めて収め、縦横に同じ倍率を使う。
+                const float scale = (std::min)(halfHeight * heightRatio / localHeight,
+                    viewWidth * widthRatio / 4.72f);
+                PlaceGuideLabel(*header, range,
+                    {cameraPosition.x, cameraPosition.y + halfHeight * screenY,
+                        cameraPosition.z + headerDepth}, localHeight * scale, scale, scale);
+                header->SetColor(color);
+                header->Update();
+                UpdateGimmickGuideTextOutline(outline, *header, localHeight * scale * 0.022f);
+            };
+            placeHeader(0, kGuideHeaderOutlineSlot, 0.85f, 0.11f, 0.64f, {0.94f, 0.98f, 1.0f, 1.0f});
+            placeHeader(stageHeader, kGuideStageOutlineSlot, 0.70f, 0.064f, 0.46f, {0.55f, 0.93f, 1.0f, 1.0f});
             // 足場 / 移動 / アイテム / 仕掛け / 敵2種 / 進行2種
             const std::vector<int> visibleCategories = GetVisibleGimmickGuideCategories();
             if (std::find(visibleCategories.begin(), visibleCategories.end(),
@@ -1208,14 +1266,6 @@ void StageEditor::Update(Input* input) {
             name->Update();
             UpdateGimmickGuideTextOutline(kGuideNameOutlineSlot, *name, 0.040f);
 
-            auto& detail = gimmickGuideTextObjects_[kGuideEntryCount + selectedIndex];
-            PlaceGuideLabel(*detail, gimmickGuideTextZRanges_[kGuideEntryCount + selectedIndex],
-                {cameraPosition.x + 2.25f, cameraPosition.y - 0.32f, cameraPosition.z + 21.25f},
-                0.57f, 1.38f * 2.65f, 1.38f);
-            detail->SetColor({0.96f, 0.99f, 1.0f, 1.0f});
-            detail->Update();
-            UpdateGimmickGuideTextOutline(kGuideDetailOutlineSlot, *detail, 0.031f);
-
             // 下部には現在カテゴリ内の種類だけを表示する。
             // 現在は最大2種類だが、将来5種類まで横へ拡張できる配置計算にする。
             for (int slot = 0; slot < itemCount; ++slot) {
@@ -1260,9 +1310,9 @@ void StageEditor::Update(Input* input) {
             auto& digit = countdownDigitObjects_[static_cast<size_t>(count - 1)];
 
             // 1拍を「奥から接近 → 着地 → 静止 → 奥へ収納」に分ける。
-            constexpr float arrivalEnd = 0.28f;
-            constexpr float impactEnd = 0.50f;
-            constexpr float exitStart = 0.78f;
+            constexpr float arrivalEnd = 0.20f;
+            constexpr float impactEnd = 0.42f;
+            constexpr float exitStart = 0.85f;
             const auto smoothStep = [](float value) {
                 const float t = std::clamp(value, 0.0f, 1.0f);
                 return t * t * (3.0f - 2.0f * t);
@@ -1274,28 +1324,29 @@ void StageEditor::Update(Input* input) {
             float depthOffset = 0.0f;
             float rotationY = 0.0f;
             float rotationZ = 0.0f;
-            Vector4 digitColor{0.86f, 1.0f, 0.92f, 1.0f};
+            const Vector4 steadyColor = count == 1 ? Vector4{1.0f, 0.82f, 0.38f, 1.0f}
+                : count == 3 ? Vector4{0.86f, 0.72f, 1.0f, 1.0f}
+                : Vector4{0.85f, 0.98f, 1.0f, 1.0f};
+            Vector4 digitColor = steadyColor;
 
             if (beatProgress < arrivalEnd) {
                 const float progress = smoothStep(beatProgress / arrivalEnd);
-                const float approachScale = 0.16f + 0.42f * progress;
+                const float approachScale = 0.27f + 0.25f * progress;
                 scaleX = approachScale;
                 scaleY = approachScale;
                 scaleZ = approachScale;
                 depthOffset = 5.5f * (1.0f - progress);
-                rotationY = (1.0f - progress) * kPi * 2.0f;
-                rotationZ = (1.0f - progress) * kPi * 0.22f;
-                digitColor = {0.76f, 0.88f, 1.0f, 0.72f + progress * 0.28f};
+                rotationY = (1.0f - progress) * 0.36f;
+                rotationZ = (1.0f - progress) * 0.10f;
+                digitColor.w = 0.55f + progress * 0.45f;
             } else if (beatProgress < impactEnd) {
                 const float progress = (beatProgress - arrivalEnd) / (impactEnd - arrivalEnd);
                 const float bounce = std::sin(progress * kPi) * (1.0f - progress);
-                // 着地直後だけ横へ広がり、縦へ潰れてから元の形へ戻す。
-                scaleX = 0.52f + bounce * 0.13f;
-                scaleY = 0.52f - bounce * 0.11f;
-                scaleZ = 0.52f + bounce * 0.05f;
-                digitColor = count == 1
-                    ? Vector4{1.0f, 0.73f + progress * 0.16f, 0.20f, 1.0f}
-                    : Vector4{0.18f + progress * 0.68f, 0.92f, 1.0f, 1.0f};
+                // 着地は均等な弾みで伝え、数字の縦横比は崩さない。
+                scaleX = scaleY = scaleZ = 0.52f + bounce * 0.12f;
+                digitColor.x += (1.0f - digitColor.x) * bounce;
+                digitColor.y += (1.0f - digitColor.y) * bounce;
+                digitColor.z += (1.0f - digitColor.z) * bounce;
                 if (!countdownImpactEmitted_) {
                     EmitCountdownImpactParticles(count);
                     countdownImpactEmitted_ = true;
@@ -1303,13 +1354,13 @@ void StageEditor::Update(Input* input) {
             } else if (beatProgress >= exitStart) {
                 const float progress = smoothStep(
                     (beatProgress - exitStart) / (1.0f - exitStart));
-                const float shrink = 1.0f - progress;
+                const float shrink = 1.0f - 0.22f * progress;
                 scaleX = 0.52f * shrink;
                 scaleY = 0.52f * shrink;
                 scaleZ = 0.52f * shrink;
                 depthOffset = 4.5f * progress;
-                rotationY = progress * kPi * 1.2f;
-                rotationZ = -progress * kPi * 0.16f;
+                rotationY = -progress * 0.22f;
+                rotationZ = -progress * 0.08f;
                 digitColor.w = 1.0f - progress;
             }
 
@@ -1884,7 +1935,7 @@ void StageEditor::Draw3D() {
     }
     if (mode_ == Mode::GamePlay && gameFlowState_ == GameFlowState::GimmickGuide &&
         gimmickGuideIconObjects_.size() == kGuideEntryCount && gimmickGuideThumbnailObjects_.size() == kGuideEntryCount &&
-        gimmickGuideTextObjects_.size() == 2 * kGuideEntryCount && gimmickGuideCategoryObjects_.size() >= 6) {
+        gimmickGuideTextObjects_.size() == kGuideEntryCount && gimmickGuideCategoryObjects_.size() >= 6) {
         const std::vector<int> visibleCategories = GetVisibleGimmickGuideCategories();
         const std::vector<int> categoryEntries =
             GetGimmickGuideEntriesForCategory(selectedGimmickGuideCategory_);
@@ -1904,11 +1955,15 @@ void StageEditor::Draw3D() {
         if (gimmickGuideIconObjects_[selectedIndex]) {
             gimmickGuideIconObjects_[selectedIndex]->Draw();
         }
+        const size_t stageHeader = 1 + static_cast<size_t>(std::clamp(selectedReleaseStage_, 0, 1));
+        if (auto& header = gimmickGuideHeaderObjects_[0]; header && header->GetModel()) {
+            DrawGimmickGuideText(kGuideHeaderOutlineSlot, *header);
+        }
+        if (auto& header = gimmickGuideHeaderObjects_[stageHeader]; header && header->GetModel()) {
+            DrawGimmickGuideText(kGuideStageOutlineSlot, *header);
+        }
         if (gimmickGuideTextObjects_[selectedIndex]) {
             DrawGimmickGuideText(kGuideNameOutlineSlot, *gimmickGuideTextObjects_[selectedIndex]);
-        }
-        if (gimmickGuideTextObjects_[kGuideEntryCount + selectedIndex]) {
-            DrawGimmickGuideText(kGuideDetailOutlineSlot, *gimmickGuideTextObjects_[kGuideEntryCount + selectedIndex]);
         }
         for (int slot = 0; slot < itemCount; ++slot) {
             const size_t index = static_cast<size_t>(categoryEntries[slot]);
@@ -2184,10 +2239,15 @@ void StageEditor::DrawGameView(float x,float y,float width,float height) {
             const ImVec2 size = ImGui::CalcTextSize(text);
             draw->AddText({centerX - size.x * 0.5f, textY}, color, text);
         };
-        centeredText("GIMMICK GUIDE", x + width * 0.5f, y + 58.0f,
-            IM_COL32(218, 245, 255, 255));
-        centeredText(GetReleaseStage(selectedReleaseStage_).guideTitle,
-            x + width * 0.5f, y + 86.0f, IM_COL32(82, 221, 245, 235));
+        const size_t stageHeader = 1 + static_cast<size_t>(std::clamp(selectedReleaseStage_, 0, 1));
+        if (!gimmickGuideHeaderObjects_[0] || !gimmickGuideHeaderObjects_[0]->GetModel()) {
+            centeredText("GIMMICK GUIDE", x + width * 0.5f, y + height * 0.08f,
+                IM_COL32(218, 245, 255, 255));
+        }
+        if (!gimmickGuideHeaderObjects_[stageHeader] || !gimmickGuideHeaderObjects_[stageHeader]->GetModel()) {
+            centeredText(GetReleaseStage(selectedReleaseStage_).guideTitle,
+                x + width * 0.5f, y + height * 0.145f, IM_COL32(82, 221, 245, 235));
+        }
 
         // 「カテゴリ」「選択中のモデルと説明」「カテゴリ内の種類」を視線で追えるように
         // 細く半透明な区切り線を置く。3D文字より目立たない色に抑える。
@@ -2198,6 +2258,22 @@ void StageEditor::DrawGameView(float x,float y,float width,float height) {
         const float categorySeparatorY = y + height * 0.280f;
         // サムネイルモデルより上へ置き、モデルの中央を横切らないようにする。
         const float thumbnailSeparatorY = y + height * 0.655f;
+        // 本文は背景や3D投影に左右されない画面座標に、左揃えで描く。
+        const float panelLeft = x + width * 0.515f;
+        const float panelRight = contentRight;
+        const float panelTop = y + height * 0.468f;
+        const float panelBottom = y + height * 0.625f;
+        const float padding = width * 0.014f;
+        ImFont* font = ImGui::GetFont();
+        const bool japanese = font->IsGlyphInFont(0x5D29);
+        const char* detail = kGuideDetails[static_cast<size_t>(selectedGimmickGuideEntry_)][japanese ? 0 : 1];
+        float fontSize = (std::min)(height * 0.038f, width * 0.024f);
+        const float naturalWidth = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, detail).x;
+        if (naturalWidth > 0.0f) {
+            fontSize *= (std::min)(1.0f, (panelRight - panelLeft - 2.0f * padding) / naturalWidth);
+        }
+        draw->AddText(font, fontSize, {panelLeft + padding, (panelTop + panelBottom) * 0.5f - fontSize},
+            IM_COL32(243, 248, 255, 255), detail);
         const ImU32 focusColor = IM_COL32(255, 205, 68, 230);
         draw->AddLine({contentLeft, categorySeparatorY},
             {contentRight, categorySeparatorY},
@@ -2226,12 +2302,45 @@ void StageEditor::DrawGameView(float x,float y,float width,float height) {
             selectedLocalEntry + 1, itemCount);
         centeredText(guidePage, x + width * 0.5f, y + height - 91.0f,
             IM_COL32(210, 235, 245, 225));
-        centeredText("Q / R : CATEGORY   A / D : TYPE",
-            x + width * 0.5f - 155.0f,
-            y + height - 52.0f, IM_COL32(151, 220, 238, 235));
-        centeredText(gimmickGuideFromPlaying_ ? "TAB / ESC : CLOSE" : "ENTER : START   ESC : BACK",
-            x + width * 0.5f + 115.0f, y + height - 52.0f,
-            IM_COL32(255, 211, 92, 240));
+        // キーと動作をひとまとまりにして、下端でも操作をすぐ見分けられるようにする。
+        const float footerScale = (std::min)(width / 720.0f, height / 720.0f);
+        const float footerWidth = gimmickGuideFromPlaying_ ? 550.0f : 654.0f;
+        const float footerLeft = x + (width - footerWidth * footerScale) * 0.5f;
+        const float footerTop = y + height - 53.0f * footerScale;
+        const auto footerPoint = [&](float u, float v) {
+            return ImVec2{footerLeft + u * footerScale, footerTop + v * footerScale};
+        };
+        const auto key = [&](float u, float keyWidth, const char* label, bool primary = false) {
+            draw->AddRectFilled(footerPoint(u, 8), footerPoint(u + keyWidth, 35),
+                primary ? IM_COL32(255, 208, 91, 255) : IM_COL32(52, 58, 103, 255),
+                4.0f * footerScale);
+            const float size = 16.0f * footerScale;
+            const float textWidth = font->CalcTextSizeA(size, FLT_MAX, 0.0f, label).x;
+            auto pos = footerPoint(u + keyWidth * 0.5f, 13);
+            pos.x -= textWidth * 0.5f;
+            draw->AddText(font, size, pos,
+                primary ? IM_COL32(32, 24, 37, 255) : IM_COL32(244, 247, 255, 255), label);
+        };
+        const auto action = [&](float u, const char* jp, const char* en) {
+            draw->AddText(font, 18.0f * footerScale, footerPoint(u, 12),
+                IM_COL32(238, 244, 255, 255), japanese ? jp : en);
+        };
+        key(14, 26, "Q");
+        key(45, 26, "E");
+        action(81, "カテゴリ", "Category");
+        key(180, 26, "A");
+        key(211, 26, "D");
+        action(247, "種類", "Type");
+        if (gimmickGuideFromPlaying_) {
+            key(348, 48, "TAB");
+            key(402, 48, "ESC");
+            action(462, "閉じる", "Close");
+        } else {
+            key(348, 67, "ENTER", true);
+            action(426, "開始", "Start");
+            key(512, 48, "ESC");
+            action(571, "戻る", "Back");
+        }
     } else if (gameFlowState_ == GameFlowState::Pause) {
         // プレイ画面を残しながら暗くし、3Dメニュー文字へ視線を集める。
         draw->AddRectFilledMultiColor(
@@ -2310,30 +2419,111 @@ void StageEditor::DrawGameView(float x,float y,float width,float height) {
     } else if (gameFlowState_ == GameFlowState::IntroCamera) {
         // STAGE PREVIEWはDraw3D()でBlender製の立体文字として描画する。
     } else if (gameFlowState_ == GameFlowState::Countdown) {
-        // カメラがスタート地点へ戻ってから、落ち着いたテンポで開始を数える。
-        const float beatDuration=kStartCountdownDuration/3.0f;
-        const float beatProgress=std::fmod(startCountdownTimer_,beatDuration)/beatDuration;
-        const ImVec2 circleCenter{
-            x+width*0.5f,
-            y+height*0.43f};
-        const float ringRadius=62.0f+beatProgress*16.0f;
-        // 数字は3Dパスで先に描画されるため、ここで塗りつぶし円を重ねると
-        // OBJ全体が隠れてしまう。輪郭リングだけを重ねて数字を前面に残す。
-        draw->AddCircle(
-            circleCenter,ringRadius,
-            IM_COL32(105,255,190,static_cast<int>((1.0f-beatProgress)*235.0f)),
-            48,3.0f);
+        const float beatDuration = kStartCountdownDuration / 3.0f;
+        const int beat = (std::min)(2, static_cast<int>(startCountdownTimer_ / beatDuration));
+        const float progress = std::clamp(startCountdownTimer_ / beatDuration - beat, 0.0f, 1.0f);
+        const float unit = (std::min)(width, height);
+        const ImVec2 center{x + width * 0.5f, y + height * 0.452f};
+        const float radius = unit * 0.108f;
+        const auto accent = [&](int a) {
+            if (beat == 2) return IM_COL32(255, 215, 135, a);
+            return beat == 0 ? IM_COL32(179, 140, 255, a) : IM_COL32(110, 222, 255, a);
+        };
+        const auto outline = [&](float r) {
+            return std::array<ImVec2, 4>{{
+                {center.x, center.y - r}, {center.x + r * 0.78f, center.y},
+                {center.x, center.y + r}, {center.x - r * 0.78f, center.y},
+            }};
+        };
+        // 型抜き遷移と同じ輪郭。中心を塗らず、数字を読みやすいまま残す。
+        const auto prism = outline(radius);
+        draw->AddQuad(prism[0], prism[1], prism[2], prism[3], accent(100), unit * 0.002f);
+        for (size_t i = 0; i < prism.size(); ++i) {
+            const float lit = std::clamp(progress * 4.0f - static_cast<float>(i), 0.0f, 1.0f);
+            if (lit <= 0.0f) continue;
+            const ImVec2& a = prism[i];
+            const ImVec2& b = prism[(i + 1) % prism.size()];
+            const ImVec2 tip{a.x + (b.x - a.x) * lit, a.y + (b.y - a.y) * lit};
+            draw->AddLine(a, tip, accent(62), unit * 0.012f);
+            draw->AddLine(a, tip, accent(242), unit * 0.0035f);
+            if (lit < 1.0f) {
+                const float glint = unit * 0.008f;
+                draw->AddQuadFilled({tip.x, tip.y - glint}, {tip.x + glint, tip.y},
+                    {tip.x, tip.y + glint}, {tip.x - glint, tip.y}, IM_COL32(241, 246, 255, 255));
+            }
+        }
+        const float impact = std::clamp((progress - 0.20f) / 0.27f, 0.0f, 1.0f);
+        if (progress > 0.20f && impact < 1.0f) {
+            const auto echo = outline(radius + unit * 0.065f * impact);
+            draw->AddQuad(echo[0], echo[1], echo[2], echo[3],
+                accent(static_cast<int>(165 * (1.0f - impact))), unit * 0.003f);
+            const float spread = 1.0f - (1.0f - impact) * (1.0f - impact);
+            const int shardAlpha = static_cast<int>(225.0f * (1.0f - impact));
+            for (int i = 0; i < 8; ++i) {
+                const float angle = kPi * (i * 0.25f + 0.125f) + beat * 0.14f;
+                const float cs = std::cos(angle), sn = std::sin(angle);
+                const float dist = radius + unit * (0.016f + 0.075f * spread);
+                const ImVec2 tip{center.x + cs * dist, center.y + sn * dist};
+                const float length = unit * (0.009f + 0.022f * (1.0f - impact));
+                const float half = unit * 0.0035f * (1.0f - impact);
+                draw->AddTriangleFilled(tip,
+                    {tip.x - cs * length - sn * half, tip.y - sn * length + cs * half},
+                    {tip.x - cs * length + sn * half, tip.y - sn * length - cs * half},
+                    accent(shardAlpha));
+            }
+        }
+        // 三つのプリズムで、開始まであと何拍かを示す。
+        for (int i = 0; i < 3; ++i) {
+            const float px = center.x + (i - 1) * unit * 0.029f;
+            const float py = center.y + unit * 0.137f;
+            const float size = unit * (i == beat ? 0.009f : 0.006f);
+            draw->AddQuadFilled({px, py - size}, {px + size, py}, {px, py + size}, {px - size, py},
+                i < beat ? IM_COL32(126, 148, 193, 110) : accent(i == beat ? 255 : 145));
+        }
     } else if (startGoTimer_ > 0.0f) {
-        // 操作可能になった瞬間を、外へ抜けるリングで伝える。
-        const float progress=1.0f-std::clamp(startGoTimer_/kStartGoDuration,0.0f,1.0f);
-        const float eased=progress*progress*(3.0f-2.0f*progress);
-        const float alpha=1.0f-std::clamp((progress-0.58f)/0.42f,0.0f,1.0f);
-        const ImVec2 center{x+width*0.5f,y+height*0.43f};
-        const float ringRadius=62.0f+eased*150.0f;
-        draw->AddCircle(
-            center,ringRadius,
-            IM_COL32(105,255,190,static_cast<int>(alpha*230.0f)),
-            64,4.0f);
+        // 操作解禁と同時にGO!を結晶に載せ、光片が外へ抜ける。
+        const float t = 1.0f - std::clamp(startGoTimer_ / kStartGoDuration, 0.0f, 1.0f);
+        const float open = 1.0f - (1.0f - t) * (1.0f - t);
+        const float alpha = 1.0f - std::clamp((t - 0.35f) / 0.65f, 0.0f, 1.0f);
+        const float unit = (std::min)(width, height);
+        const ImVec2 center{x + width * 0.5f, y + height * 0.452f - unit * 0.025f * open};
+        const float pop = std::sin(std::clamp(t * 3.25f, 0.0f, 1.0f) * kPi);
+        const float rx = unit * (0.185f + 0.024f * pop);
+        const float ry = unit * (0.116f + 0.018f * pop);
+        const ImVec2 top{center.x, center.y - ry}, right{center.x + rx, center.y};
+        const ImVec2 bottom{center.x, center.y + ry}, left{center.x - rx, center.y};
+        const ImVec2 ridge{center.x + rx * 0.12f, center.y - ry * 0.12f};
+        const int faceAlpha = static_cast<int>(212 * alpha);
+        draw->AddTriangleFilled(top, right, ridge, IM_COL32(48, 109, 160, faceAlpha));
+        draw->AddTriangleFilled(right, bottom, ridge, IM_COL32(32, 55, 123, faceAlpha));
+        draw->AddTriangleFilled(bottom, left, ridge, IM_COL32(60, 41, 103, faceAlpha));
+        draw->AddTriangleFilled(left, top, ridge, IM_COL32(88, 70, 151, faceAlpha));
+        draw->AddQuad(top, right, bottom, left, IM_COL32(160, 246, 255, static_cast<int>(230 * alpha)), unit * 0.004f);
+        // 結晶の周囲に、屈折色の小さなプリズムが開いていく。
+        for (int i = 0; i < 12; ++i) {
+            const float angle = kPi * (i / 6.0f + 0.12f * open);
+            const float cs = std::cos(angle), sn = std::sin(angle);
+            const float distance = unit * (0.19f + (0.16f + 0.045f * (i % 3)) * open);
+            const ImVec2 p{center.x + cs * distance, center.y + sn * distance};
+            const float size = unit * 0.014f * (1.0f - 0.55f * open);
+            const int a = static_cast<int>(215 * alpha * (1.0f - 0.55f * open));
+            const ImU32 tint = i % 3 == 0 ? IM_COL32(203, 148, 255, a)
+                : i % 3 == 1 ? IM_COL32(123, 237, 255, a) : IM_COL32(255, 216, 157, a);
+            draw->AddQuadFilled({p.x + cs * size, p.y + sn * size},
+                {p.x - sn * size * 0.38f, p.y + cs * size * 0.38f},
+                {p.x - cs * size, p.y - sn * size},
+                {p.x + sn * size * 0.38f, p.y - cs * size * 0.38f}, tint);
+        }
+        constexpr char go[] = "GO!";
+        ImFont* font = ImGui::GetFont();
+        const float fontSize = unit * (0.109f + 0.017f * pop);
+        const ImVec2 bounds = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, go);
+        const ImVec2 pos{center.x - bounds.x * 0.5f, center.y - bounds.y * 0.5f};
+        draw->AddText(font, fontSize, {pos.x + unit * 0.004f, pos.y + unit * 0.006f},
+            IM_COL32(10, 33, 49, static_cast<int>(230 * alpha)), go);
+        draw->AddText(font, fontSize, {pos.x + unit * 0.0017f, pos.y},
+            IM_COL32(168, 255, 210, static_cast<int>(255 * alpha)), go);
+        draw->AddText(font, fontSize, pos, IM_COL32(168, 255, 210, static_cast<int>(255 * alpha)), go);
     }
 
     // 操作開始前のカウントダウンからプレイ中まで、残機をブロック3個で表示する。
@@ -2492,6 +2682,63 @@ void StageEditor::DrawGameView(float x,float y,float width,float height) {
         drawMovementKey("SPACE", {centerX, topY + rowStep}, 39.0f, movementKeySpace_);
         draw->AddText({centerX - 50.0f, topY + rowStep + 25.0f},
             IM_COL32(205, 239, 255, 235), "AIR DASH: SHIFT / RB");
+    }
+
+    if (fallingFloorHintTime_ > 0.0f && width > 0.0f && height > 0.0f) {
+        const float scale = (std::min)({width / 400.0f, height / 200.0f,
+            std::clamp(height / 720.0f, 0.85f, 1.6f)});
+        const float appear = std::clamp(fallingFloorHintTime_ / 0.14f, 0.0f, 1.0f);
+        const auto color = [&](int r, int g, int b, int a) {
+            return IM_COL32(r, g, b, static_cast<int>(a * appear));
+        };
+        const float left = x + (width - 344.0f * scale) * 0.5f;
+        const float top = y + (height - 112.0f * scale) * 0.5f - 8.0f * scale * (1.0f - appear);
+        const auto at = [&](float u, float v) { return ImVec2{left + u * scale, top + v * scale}; };
+        draw->PushClipRect({x, y}, {x + width, y + height}, true);
+        draw->AddRectFilled({x, y}, {x + width, y + height}, color(10, 7, 25, 145));
+        draw->AddRectFilled(at(0, 0), at(344, 112), color(20, 15, 39, 250), 7.0f * scale);
+        draw->AddRect(at(0, 0), at(344, 112), color(153, 122, 231, 230), 7.0f * scale);
+        draw->AddRectFilled(at(8, 10), at(100, 72), color(45, 34, 76, 255), 4.0f * scale);
+        draw->AddLine(at(109, 13), at(109, 69), color(133, 112, 190, 155), scale);
+
+        // GIF相当の短いループをUI上で描く。ゲーム世界の床やタイマーは変更しない。
+        const float phase = std::fmod(fallingFloorHintTime_, 1.18f);
+        const float land = std::clamp(phase / 0.24f, 0.0f, 1.0f);
+        const bool warning = phase >= 0.24f && phase < 0.61f;
+        const float drop = std::clamp((phase - 0.61f) * 3.0f, 0.0f, 1.0f);
+        const float shake = warning ? 2.0f * std::sin(phase * 105.0f) : 0.0f;
+        const float floorY = 49.0f + 29.0f * drop * drop;
+        draw->PushClipRect(at(8, 10), at(100, 72), true);
+        draw->AddRectFilled(at(23 + shake, floorY), at(85 + shake, floorY + 8),
+            warning ? color(240, 162, 95, 255) : color(116, 190, 232, 255), 2.0f * scale);
+        if (warning) {
+            draw->AddLine(at(54 + shake, floorY), at(51 + shake, floorY + 4), color(111, 54, 100, 255), scale);
+            draw->AddLine(at(51 + shake, floorY + 4), at(57 + shake, floorY + 8), color(111, 54, 100, 255), scale);
+        }
+        const float riderY = floorY - 8.0f - 21.0f * (1.0f - land);
+        draw->AddQuadFilled(at(54 + shake, riderY - 8), at(60 + shake, riderY),
+            at(54 + shake, riderY + 8), at(48 + shake, riderY), color(216, 246, 255, 255));
+        draw->PopClipRect();
+
+        ImFont* font = ImGui::GetFont();
+        const bool japanese = font->IsGlyphInFont(0x5D29);
+        draw->AddText(font, 20.0f * scale, at(120, 17), color(214, 237, 255, 255),
+            japanese ? "崩れる床" : "CRUMBLING FLOOR");
+        draw->AddText(font, 15.0f * scale, at(120, 47), color(212, 201, 235, 255),
+            japanese ? "乗ると少し遅れて落ちる" : "Falls after you step on it");
+        draw->AddLine(at(10, 81), at(334, 81), color(133, 112, 190, 155), scale);
+        draw->AddText(font, 13.0f * scale, at(120, 89), color(212, 201, 235, 255),
+            japanese ? "Esc で閉じてプレイ再開" : "Esc to close and resume");
+
+        const ImVec2 closeMin = at(306, 7);
+        const ImVec2 closeMax = at(337, 38);
+        const bool hovered = ImGui::IsMouseHoveringRect(closeMin, closeMax, false);
+        draw->AddRectFilled(closeMin, closeMax,
+            hovered ? color(109, 79, 164, 255) : color(57, 43, 94, 255), 5.0f * scale);
+        draw->AddLine(at(316, 17), at(327, 28), color(235, 245, 255, 255), 2.0f * scale);
+        draw->AddLine(at(327, 17), at(316, 28), color(235, 245, 255, 255), 2.0f * scale);
+        if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) CloseFallingFloorHint();
+        draw->PopClipRect();
     }
 
     if (titleGateTransition_ > 0.0f) {
@@ -2867,6 +3114,39 @@ void StageEditor::UpdatePrismTransition(float deltaTime) {
     }
 }
 
+void StageEditor::UpdateFallingFloorHint(float deltaTime) {
+    const bool canShow = mode_ == Mode::GamePlay && gameFlowState_ == GameFlowState::Playing &&
+        !prismTransitionActive_ && !goalReached_ && !respawnEffectActive_ &&
+        playerGrounded_ && supportingFallingFloor_ == static_cast<size_t>(-1);
+    if (!canShow || fallingFloorHintSeen_) return;
+
+    // 右/左どちらから近づいても、進行方向の手前にある床だけを案内する。
+    const bool nearby = [&] {
+        for (size_t i = 0; i < placements_.size(); ++i) {
+            if (placements_[i].itemId != 28 || i >= runtimeFallingFloors_.size() ||
+                !runtimeFallingFloors_[i] ||
+                runtimeFallingFloors_[i]->GetPhase() != FallingFloorPhase::Waiting) continue;
+            const Vector3 floor = GetRuntimePlacementPosition(i);
+            const float forward = (floor.x - playerPosition_.x) * playerFacingDirection_;
+            const float gap = forward - GetPlacementHalfExtents(placements_[i]).x;
+            if (gap > 0.75f && gap <= 7.0f &&
+                std::abs(floor.y - (playerPosition_.y - kPlayerHalfSize)) <= 2.0f) return true;
+        }
+        return false;
+    }();
+    if (nearby) {
+        // リトライや別ステージへの移動後も、この起動中は繰り返さない。
+        fallingFloorHintSeen_ = true;
+        fallingFloorHintTime_ = deltaTime;
+        movementKeyA_ = movementKeyD_ = movementKeySpace_ = false;
+    }
+}
+
+void StageEditor::CloseFallingFloorHint() {
+    fallingFloorHintTime_ = 0.0f;
+    suppressStartJumpUntilReleased_ = true;
+}
+
 void StageEditor::UpdateGameFlow(Input* input) {
     if (!input) return;
     if (gameFlowState_ == GameFlowState::Playing && goalReached_) return;
@@ -2896,7 +3176,7 @@ void StageEditor::UpdateGameFlow(Input* input) {
         const bool right = input->TriggerKey(DIK_RIGHT) ||
             input->TriggerGamepadButton(XINPUT_GAMEPAD_DPAD_RIGHT);
         const int move = static_cast<int>(right) - static_cast<int>(left);
-        const int categoryShortcut = static_cast<int>(input->TriggerKey(DIK_R)) -
+        const int categoryShortcut = static_cast<int>(input->TriggerKey(DIK_E)) -
             static_cast<int>(input->TriggerKey(DIK_Q));
         const int entryShortcut = static_cast<int>(input->TriggerKey(DIK_D)) -
             static_cast<int>(input->TriggerKey(DIK_A));
@@ -3239,6 +3519,7 @@ void StageEditor::ResetPlayer() {
 // 処理概要: 担当する状態を再利用可能な初期値へ戻す。
 // 注意事項: リセット後も参照先とコンテナの整合性を保つ。
 void StageEditor::ResetRuntimeState() {
+    fallingFloorHintTime_ = 0.0f;
     titleStartParticles_.clear();
     runtimeTime_ = 0.0f;
     clearPlayFrames_ = 0;
