@@ -30,7 +30,7 @@ public:
     static constexpr float kTileWorldSize = 1.0f;
 
     enum class Mode { Editor, GamePlay };
-    enum class GameFlowState { Title, StageSelect, GimmickGuide, IntroCamera, Countdown, Playing, Pause, Clear, GameOver };
+    enum class GameFlowState { Title, Controls, StageSelect, GimmickGuide, IntroCamera, Countdown, Playing, Pause, Clear, GameOver };
     enum class Category { Basic, Gimmick, Enemy, System };
     enum class TileCollisionType { Empty, Solid, OneWay, Ladder, SlopeUpRight, SlopeUpLeft };
 
@@ -109,9 +109,10 @@ private:
         float rotationSpeed = 0.0f;
     };
 
-    // Release版タイトルの背景を漂う、専用OBJを使用した小型ブロック。
+    // Release版タイトルの背景を漂う球体と、その表面をかすめる光。
     struct TitleAmbientBlock {
         std::unique_ptr<Object3d> object;
+        std::unique_ptr<Object3d> highlight;
         Vector3 baseOffset{};
         Vector4 color{1.0f, 1.0f, 1.0f, 1.0f};
         float phase = 0.0f;
@@ -168,6 +169,7 @@ private:
     void ResetPlayer();
     void ResetRuntimeState();
     void RespawnPlayer(bool damaged = false);
+    void RestoreDefeatedEnemies();
     void BeginRespawnEffect(bool fellOutOfStage);
     void UpdateRespawnEffect(float deltaTime);
     void ChangePlayerLives(int amount);
@@ -191,6 +193,7 @@ private:
     void UpdateEnemies(float deltaTime);
     void UpdateGimmickCollisions(Input* input, float deltaTime);
     void ResolvePlacedSolidCollisions(float previousPlayerBottom);
+    void TryStompEnemy(float previousPlayerBottom);
     bool IsPlayerOverlappingPlacement(size_t index, float padding = 0.0f) const;
     bool IsRuntimePlacementActive(size_t index) const;
     Vector3 GetRuntimePlacementPosition(size_t index) const;
@@ -202,6 +205,7 @@ private:
     void MovePlayerVertical(float amount);
     bool IsCollisionSolid(int gridX, int gridY) const;
     bool IsPlacementBlocked(const Vector3& position, float halfX, float halfY) const;
+    float GetFallingFloorTop(size_t index) const;
     void PlaceItem();
     void RemoveNearest();
     void RotateCursor();
@@ -283,6 +287,7 @@ private:
     std::unique_ptr<Object3d> titlePromptObject_;
     Vector2 titlePromptZRange_{};
     std::unique_ptr<Object3d> stageSelectStage1Object_;
+    std::unique_ptr<Object3d> controlsScreenObject_;
     std::unique_ptr<Object3d> stageSelectStage2Object_;
     float stageSelectPulseTimer_ = 0.0f;
     std::vector<std::unique_ptr<Object3d>> stageLockLinks_;
@@ -461,6 +466,8 @@ private:
     bool movementKeyA_ = false;
     bool movementKeyD_ = false;
     bool movementKeySpace_ = false;
+    bool movementKeyShift_ = false;
+    bool movementButtonRb_ = false;
     std::string runtimeMessage_;
     int collectedStars_ = 0;
     int collectedBubbles_ = 0;
@@ -494,7 +501,8 @@ private:
     int selectedAvailableIndex_ = -1;
 
     int stageWidth_ = 200;
-    int stageHeight_ = 15;
+    static constexpr int kMinStageHeight = 48;
+    int stageHeight_ = kMinStageHeight;
     int stageDepth_ = 1;
     int lastPaintGridX_ = -1;
     int lastPaintGridY_ = -1;
@@ -508,5 +516,5 @@ private:
 
     std::string stageName_ = "stage_01";
     std::string currentFile_;
-    std::string status_ = "Ready";
+    std::string status_ = "準備完了";
 };

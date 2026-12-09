@@ -50,6 +50,16 @@ void Object3dCommon::Initialize(DirectXCommon* dxCommon) {
 
 // 処理概要: Object3dCommonが担当する「PreDraw」処理を実行する。
 // 注意事項: 呼び出し順序と所有データの整合性を保ちながら状態を更新する。
+void Object3dCommon::SetSrvManager(SrvManager* srvManager) {
+    if (srvManager_ == srvManager) return;
+    srvManager_ = srvManager;
+    if (srvManager_) {
+        nullEnvironmentSrvIndex_ = srvManager_->Allocate();
+        srvManager_->CreateSRVForTextureCube(
+            nullEnvironmentSrvIndex_, nullptr, DXGI_FORMAT_R8G8B8A8_UNORM, 1);
+    }
+}
+
 void Object3dCommon::PreDraw() {
     auto commandList = dxCommon_->GetCommandList();
 

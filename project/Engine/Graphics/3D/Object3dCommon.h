@@ -208,7 +208,10 @@ public:
     void SetDefaultCamera(Camera* camera) { defaultCamera_ = camera; }
     Camera* GetDefaultCamera() const { return defaultCamera_; }
 
-    void SetSrvManager(SrvManager* srvManager) { srvManager_ = srvManager; }
+    void SetSrvManager(SrvManager* srvManager);
+    D3D12_GPU_DESCRIPTOR_HANDLE GetNullEnvironmentSrv() const {
+        return srvManager_->GetGPUDescriptorHandle(nullEnvironmentSrvIndex_);
+    }
     SrvManager* GetSrvManager() const { return srvManager_; }
 
 private:
@@ -245,6 +248,7 @@ private:
     Camera* defaultCamera_ = nullptr;
 
     SrvManager* srvManager_ = nullptr;
+    uint32_t nullEnvironmentSrvIndex_ = 0;
 
 
 };

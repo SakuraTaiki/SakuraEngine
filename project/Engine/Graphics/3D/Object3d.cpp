@@ -260,14 +260,9 @@ void Object3d::Draw() {
                 envHandle
             );
         } else {
-            auto envHandle =
-                object3dCommon_->GetTextureManager()->GetSrvHandleGPU(
-                    model_->GetTextureHandle()
-                );
-
             commandList->SetGraphicsRootDescriptorTable(
                 5,
-                envHandle
+                object3dCommon_->GetNullEnvironmentSrv()
             );
         }
     }

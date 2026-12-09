@@ -18,7 +18,7 @@ Camera::Camera()
     , fovY_(0.45f)
     , aspectRatio_(16.0f / 9.0f)
     , nearClip_(0.1f)
-    , farClip_(100.0f) {}
+    , farClip_(kDefaultFarClip) {}
 
 // 処理概要: フレーム入力と経過時間を反映し、担当する状態を更新する。
 // 注意事項: 描画前に呼び出し、前フレームの状態との順序を保つ。

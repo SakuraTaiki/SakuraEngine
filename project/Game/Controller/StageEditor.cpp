@@ -212,37 +212,36 @@ float GetTitleStorageOrder(size_t index, size_t letterCount) {
 }
 
 const StageEditor::ItemDefinition kItems[] = {
-    {1, "Prism Ruin Ground", StageEditor::Category::Basic, "Resources/Block/PrismRuin", "prism_ruin_ground.obj", {1,1,1,1}, {2.0f,0.5f,1.0f}, {}, {}, {0.5f,2.0f,1.0f}},
-    {2, "Wall", StageEditor::Category::Basic, "Resources/Editor", "joint_box.obj", {0.72f,0.34f,0.22f,1}, {1.0f,2.0f,1.0f}},
-    {3, "Brick", StageEditor::Category::Basic, "Resources/Editor", "joint_box.obj", {0.72f,0.28f,0.18f,1}, {1.0f,1.0f,1.0f}},
-    {4, "PBlock", StageEditor::Category::Basic, "Resources/Editor", "joint_box.obj", {0.25f,0.55f,0.95f,1}, {1,1,1}},
-    {5, "PBlock (On)", StageEditor::Category::Basic, "Resources/Editor", "joint_box.obj", {0.3f,0.9f,1,1}, {1,1,1}},
-    {6, "Crumbling Floor", StageEditor::Category::Basic, "Resources/Editor", "joint_box.obj", {0.72f,0.55f,0.3f,1}, {1,0.4f,1}},
-    {7, "Ice Block", StageEditor::Category::Basic, "Resources/Editor", "joint_box.obj", {0.65f,0.9f,1,0.85f}, {1,1,1}},
-    {8, "Moving Floor", StageEditor::Category::Basic, "Resources/Editor", "joint_box.obj", {0.62f,0.32f,0.95f,1}, {2,0.3f,1}},
-    {9, "Prism Locked Door", StageEditor::Category::Gimmick, "Resources/Gimmick/PrismLockedDoor", "prism_locked_door.obj", {1,1,1,1}, {1.0f,3.0f,0.45f}, {}, {}, {1.0f,0.333333f,2.222222f}, {1,1,1}},
-    {10, "Timed Block", StageEditor::Category::Basic, "Resources/Editor", "joint_box.obj", {0.9f,0.35f,0.65f,1}, {1,1,1}},
-    {11, "On Block", StageEditor::Category::Basic, "Resources/Editor", "joint_box.obj", {0.95f,0.2f,0.2f,1}, {1,1,1}},
-    {12, "Off Block", StageEditor::Category::Basic, "Resources/Editor", "joint_box.obj", {0.2f,0.45f,0.95f,1}, {1,1,1}},
-    {13, "Transparent Block", StageEditor::Category::Basic, "Resources/Editor", "joint_box.obj", {0.7f,0.8f,1,0.4f}, {1,1,1}},
-    {14, "Ladder", StageEditor::Category::Gimmick, "Resources/Editor", "joint_box.obj", {0.65f,0.4f,0.18f,1}, {0.5f,1.5f,0.2f}},
-    {15, "Star", StageEditor::Category::Gimmick, "Resources/Editor", "ico_sphere.obj", {1,0.9f,0.15f,1}, {0.45f,0.45f,0.45f}},
-    {16, "Bubble Pickup", StageEditor::Category::Gimmick, "Resources/Editor", "ico_sphere.obj", {0.45f,0.85f,1,0.65f}, {0.55f,0.55f,0.55f}},
-    {17, "Prism Beacon Goal", StageEditor::Category::Gimmick, "Resources/Goal/PrismBeacon", "prism_beacon.obj", {1,1,1,1}, {0.3f,2,0.3f}, {}, {}, {3.333333f,0.5f,3.333333f}, {6.0f,1.0f,4.0f}},
-    {18, "Door", StageEditor::Category::Gimmick, "Resources/Editor", "joint_box.obj", {0.45f,0.2f,0.08f,1}, {0.8f,1.5f,0.2f}},
-    {19, "P Switch", StageEditor::Category::Gimmick, "Resources/Editor", "joint_box.obj", {0.15f,0.45f,0.95f,1}, {0.8f,0.25f,0.8f}},
-    {20, "Prism Key", StageEditor::Category::Gimmick, "Resources/Gimmick/PrismKey", "prism_key.obj", {1,1,1,1}, {0.55f,0.55f,0.35f}, {}, {}, {1,1,1}, {1,1,1}},
-    {21, "On/Off Switch", StageEditor::Category::Gimmick, "Resources/Editor", "joint_box.obj", {0.9f,0.25f,0.25f,1}, {0.8f,0.35f,0.8f}},
-    {22, "Crash Cube", StageEditor::Category::Enemy, "Resources/Enemy/CrashCube", "crash_cube.obj", {1,1,1,1}, {0.9f,0.65f,0.8f}, {}, {}, {1,1,1}, {0.9f,0.65f,0.8f}},
-    {23, "Prism Glider", StageEditor::Category::Enemy, "Resources/Enemy/PrismGlider", "prism_glider.obj", {1,1,1,1}, {0.8f,0.65f,0.8f}, {}, {}, {1,1,1}, {0.75f,0.65f,0.75f}},
-    {24, "Enemy Chaser", StageEditor::Category::Enemy, "Resources/Editor", "ico_sphere.obj", {0.95f,0.15f,0.15f,1}, {0.65f,0.65f,0.65f}},
-    {25, "Player Start", StageEditor::Category::System, "Resources/Editor", "ico_sphere.obj", {0.2f,0.72f,1,1}, {0.5f,0.5f,0.5f}},
-    {26, "Checkpoint", StageEditor::Category::System, "Resources/Editor", "joint_box.obj", {0.25f,1,0.45f,1}, {0.25f,1.4f,0.25f}},
-    {27, "Spike", StageEditor::Category::Gimmick, "Resources/Editor", "ico_sphere.obj", {0.95f,0.18f,0.18f,1}, {0.45f,0.45f,0.45f}},
-    {28, "Fractured Falling Floor", StageEditor::Category::Gimmick, "Resources/Block/FallingRuin", "falling_ruin_idle.obj", {1,1,1,1}, {1.0f,0.3f,1.0f}, {}, {}, {1.0f,3.333333f,1.0f}},
-    {29, "Prism Spring Pad", StageEditor::Category::Gimmick, "Resources/Gimmick/PrismSpringPad", "prism_spring_pad_idle.obj", {1,1,1,1}, {0.9f,0.2f,1.0f}, {}, {}, {1.0f,5.0f,1.136f}},
-    {30, "Conveyor Floor", StageEditor::Category::Gimmick, "Resources/Editor", "joint_box.obj", {0.95f,0.72f,0.12f,1}, {1.0f,0.22f,1.0f}},
-    {31, "Prism Save Flag", StageEditor::Category::System, "Resources/System/PrismSaveFlag", "prism_save_flag_inactive.obj", {1,1,1,1}, {0.35f,1.2f,0.35f}, {}, {}, {2.5f,0.833f,2.5f}},
+    {1, "プリズム遺跡の床", StageEditor::Category::Basic, "Resources/Block/PrismRuin", "prism_ruin_ground.obj", {1,1,1,1}, {2.0f,0.5f,1.0f}, {}, {}, {0.5f,2.0f,1.0f}},
+    {2, "壁", StageEditor::Category::Basic, "Resources/Editor", "joint_box.obj", {0.72f,0.34f,0.22f,1}, {1.0f,2.0f,1.0f}},
+    {3, "レンガ", StageEditor::Category::Basic, "Resources/Editor", "joint_box.obj", {0.72f,0.28f,0.18f,1}, {1.0f,1.0f,1.0f}},
+    {4, "Pブロック", StageEditor::Category::Basic, "Resources/Editor", "joint_box.obj", {0.25f,0.55f,0.95f,1}, {1,1,1}},
+    {5, "Pブロック（オン）", StageEditor::Category::Basic, "Resources/Editor", "joint_box.obj", {0.3f,0.9f,1,1}, {1,1,1}},
+    {6, "崩れるタイル", StageEditor::Category::Basic, "Resources/Editor", "joint_box.obj", {0.72f,0.55f,0.3f,1}, {1,0.4f,1}},
+    {7, "氷ブロック", StageEditor::Category::Basic, "Resources/Editor", "joint_box.obj", {0.65f,0.9f,1,0.85f}, {1,1,1}},
+    {8, "移動床", StageEditor::Category::Basic, "Resources/Editor", "joint_box.obj", {0.62f,0.32f,0.95f,1}, {2,0.3f,1}},
+    {9, "プリズムの鍵付き扉", StageEditor::Category::Gimmick, "Resources/Gimmick/PrismLockedDoor", "prism_locked_door.obj", {1,1,1,1}, {1.0f,3.0f,0.45f}, {}, {}, {1.0f,0.333333f,2.222222f}, {1,1,1}},
+    {10, "時限ブロック", StageEditor::Category::Basic, "Resources/Editor", "joint_box.obj", {0.9f,0.35f,0.65f,1}, {1,1,1}},
+    {11, "オンブロック", StageEditor::Category::Basic, "Resources/Editor", "joint_box.obj", {0.95f,0.2f,0.2f,1}, {1,1,1}},
+    {12, "オフブロック", StageEditor::Category::Basic, "Resources/Editor", "joint_box.obj", {0.2f,0.45f,0.95f,1}, {1,1,1}},
+    {13, "透明ブロック", StageEditor::Category::Basic, "Resources/Editor", "joint_box.obj", {0.7f,0.8f,1,0.4f}, {1,1,1}},
+    {14, "はしご", StageEditor::Category::Gimmick, "Resources/Editor", "joint_box.obj", {0.65f,0.4f,0.18f,1}, {0.5f,1.5f,0.2f}},
+    {15, "星", StageEditor::Category::Gimmick, "Resources/Editor", "ico_sphere.obj", {1,0.9f,0.15f,1}, {0.45f,0.45f,0.45f}},
+    {16, "バブル", StageEditor::Category::Gimmick, "Resources/Editor", "ico_sphere.obj", {0.45f,0.85f,1,0.65f}, {0.55f,0.55f,0.55f}},
+    {17, "プリズムゴール", StageEditor::Category::Gimmick, "Resources/Goal/PrismBeacon", "prism_beacon.obj", {1,1,1,1}, {0.3f,2,0.3f}, {}, {}, {3.333333f,0.5f,3.333333f}, {6.0f,1.0f,4.0f}},
+    {18, "扉", StageEditor::Category::Gimmick, "Resources/Editor", "joint_box.obj", {0.45f,0.2f,0.08f,1}, {0.8f,1.5f,0.2f}},
+    {19, "Pスイッチ", StageEditor::Category::Gimmick, "Resources/Editor", "joint_box.obj", {0.15f,0.45f,0.95f,1}, {0.8f,0.25f,0.8f}},
+    {20, "プリズムの鍵", StageEditor::Category::Gimmick, "Resources/Gimmick/PrismKey", "prism_key.obj", {1,1,1,1}, {0.55f,0.55f,0.35f}, {}, {}, {1,1,1}, {1,1,1}},
+    {21, "オン・オフスイッチ", StageEditor::Category::Gimmick, "Resources/Editor", "joint_box.obj", {0.9f,0.25f,0.25f,1}, {0.8f,0.35f,0.8f}},
+    {22, "クラッシュキューブ", StageEditor::Category::Enemy, "Resources/Enemy/CrashCube", "crash_cube.obj", {1,1,1,1}, {0.9f,0.65f,0.8f}, {}, {}, {1,1,1}, {0.9f,0.65f,0.8f}},
+    {23, "プリズムグライダー", StageEditor::Category::Enemy, "Resources/Enemy/PrismGlider", "prism_glider.obj", {1,1,1,1}, {0.8f,0.65f,0.8f}, {}, {}, {1,1,1}, {0.75f,0.65f,0.75f}},
+    {24, "追跡する敵", StageEditor::Category::Enemy, "Resources/Editor", "ico_sphere.obj", {0.95f,0.15f,0.15f,1}, {0.65f,0.65f,0.65f}},
+    {25, "プレイヤー開始位置", StageEditor::Category::System, "Resources/Editor", "ico_sphere.obj", {0.2f,0.72f,1,1}, {0.5f,0.5f,0.5f}},
+    {27, "トゲ", StageEditor::Category::Gimmick, "Resources/Editor", "ico_sphere.obj", {0.95f,0.18f,0.18f,1}, {0.45f,0.45f,0.45f}},
+    {28, "崩れる床", StageEditor::Category::Gimmick, "Resources/Block/FallingRuin", "falling_ruin_idle.obj", {1,1,1,1}, {1.0f,0.3f,1.0f}, {}, {}, {1.0f,3.333333f,1.0f}},
+    {29, "プリズムジャンプ台", StageEditor::Category::Gimmick, "Resources/Gimmick/PrismSpringPad", "prism_spring_pad_idle.obj", {1,1,1,1}, {0.9f,0.2f,1.0f}, {}, {}, {1.0f,5.0f,1.136f}},
+    {30, "ベルトコンベア", StageEditor::Category::Gimmick, "Resources/Editor", "joint_box.obj", {0.95f,0.72f,0.12f,1}, {1.0f,0.22f,1.0f}},
+    {31, "セーブ旗", StageEditor::Category::System, "Resources/System/PrismSaveFlag", "prism_save_flag_inactive.obj", {1,1,1,1}, {0.35f,1.2f,0.35f}, {}, {}, {2.5f,0.833f,2.5f}},
 };
 
 using Course = ClearPresentationController::Course;
@@ -256,7 +255,7 @@ struct ReleaseStageData {
 };
 // 配置・初期位置は各ステージのJSON、画面間で共有する値はこの一覧で管理する。
 constexpr ReleaseStageData kReleaseStages[] = {
-    {"Resources/Stages/SaveStage.json", "STAGE 1", "STAGE 1 GIMMICKS", L"stage1.txt", Course::Stage1, true},
+    {"Resources/Stages/Stage1.json", "STAGE 1", "STAGE 1 GIMMICKS", L"stage1.txt", Course::Stage1, true},
     {"Resources/Stages/Stage2.json", "STAGE 2", "STAGE 2 GIMMICKS", L"stage2.txt", Course::Stage2, false},
 };
 const ReleaseStageData& GetReleaseStage(int index) {
@@ -504,6 +503,7 @@ void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture
     }
     stageSelectStage1Object_ = createUnlitAsset(
         "Resources/UI/StageSelect", "stage_1.obj");
+    controlsScreenObject_ = createUnlitAsset("Resources/UI/Controls", "controls.obj");
     stageSelectStage2Object_ = createUnlitAsset(
         "Resources/UI/StageSelect", "stage_2.obj");
     for (int i = 0; i < 26; ++i) {
@@ -618,34 +618,34 @@ void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture
         respawnEffectBlocks_.push_back(std::move(block));
     }
 #ifdef PLAYER_RELEASE
-    // タイトル専用の小型ブロックOBJを複数生成し、背景に奥行きを作る。
+    // 球体をカメラから異なる距離に配置する。毎フレーム生成せず、同じ粒を使い回す。
     constexpr Vector3 ambientBlockOffsets[] = {
         {-8.4f,  3.8f, 24.0f}, {-6.9f, -1.9f, 25.5f}, {-5.4f,  4.5f, 27.0f},
         {-3.8f, -3.9f, 26.0f}, {-2.4f,  3.6f, 28.0f}, {-0.8f, -4.5f, 24.8f},
         { 1.0f,  4.4f, 26.8f}, { 2.6f, -3.7f, 28.2f}, { 4.1f,  3.7f, 25.2f},
         { 5.7f, -2.6f, 27.5f}, { 7.2f,  4.2f, 24.5f}, { 8.6f, -1.4f, 26.5f},
         {-9.2f,  0.7f, 28.5f}, {-4.7f,  0.2f, 29.0f}, { 4.9f,  0.5f, 29.2f},
-        { 9.3f,  1.3f, 28.0f}
+        { 9.3f,  1.3f, 28.0f},
+        {-7.8f,  2.2f, 28.8f}, {-6.0f, -3.1f, 25.0f}, {-4.1f,  4.1f, 24.8f},
+        {-2.5f, -4.4f, 29.4f}, { 2.4f,  4.3f, 28.5f}, { 4.0f, -4.0f, 26.2f},
+        { 6.3f, -3.3f, 28.4f}, { 7.9f,  2.2f, 29.0f}
     };
     constexpr Vector4 ambientBlockColors[] = {
-        {0.64f, 0.30f, 1.00f, 0.66f}, // vivid violet
-        {0.15f, 0.85f, 1.00f, 0.62f}, // cyan
-        {1.00f, 0.68f, 0.18f, 0.60f}  // warm gold
+        {0.77f, 0.48f, 1.00f, 1.00f},
+        {0.36f, 0.88f, 1.00f, 1.00f},
+        {1.00f, 0.80f, 0.44f, 1.00f}
     };
+    Model* titleSparkleSphere = ModelManager::Load(kActionParticleDirectory, "title_sparkle_sphere.obj");
     titleAmbientBlocks_.reserve(std::size(ambientBlockOffsets));
     for (size_t i = 0; i < std::size(ambientBlockOffsets); ++i) {
         TitleAmbientBlock block{};
-        block.object = std::make_unique<Object3d>();
-        block.object->Initialize(object3dCommon_);
-        block.object->SetModel(ModelManager::Load(kActionParticleDirectory, "title_glint.obj"));
-        block.object->SetEnableLighting(false);
-        block.object->SetEnvironmentTexture(environmentTexture_);
-        block.object->SetEnvironmentCoefficient(0.0f);
+        block.object = CreateUnlitObject(titleSparkleSphere);
+        block.highlight = CreateUnlitObject(titleSparkleSphere);
         block.baseOffset = ambientBlockOffsets[i];
         block.color = ambientBlockColors[i % std::size(ambientBlockColors)];
         block.phase = static_cast<float>(i) * 0.73f;
         block.speed = 0.55f + static_cast<float>(i % 5) * 0.09f;
-        block.scale = 0.24f + static_cast<float>(i % 4) * 0.055f;
+        block.scale = 0.033f + static_cast<float>(i % 4) * 0.012f;
         titleAmbientBlocks_.push_back(std::move(block));
     }
 #endif
@@ -716,18 +716,20 @@ void StageEditor::Initialize(Object3dCommon* common, uint32_t environmentTexture
     stageTwoUnlockTime_ = 0.0f;
 #if !defined(USE_IMGUI) || defined(PLAYER_RELEASE)
     // Release版はエディターやプレイリストの選択状態に依存させず、
-    // 製品版ステージとして指定したSaveStage.jsonだけを読み込む。
+    // 製品版ステージ一覧の先頭を読み込む。
     // ビルド後はResourcesフォルダーごとexeの隣へコピーされるため、
     // 開発環境と配布用exeのどちらでも同じ相対パスを使用できる。
-    constexpr const char* releaseStagePath = "Resources/Stages/SaveStage.json";
+    const char* releaseStagePath = GetReleaseStage(0).path;
     if (LoadStage(releaseStagePath)) {
         mode_ = Mode::GamePlay;
         gameFlowState_ = GameFlowState::Title;
         titleLetterAnimationTimer_ = 0.0f;
-        status_ = "Release stage loaded: SaveStage.json";
+        status_ = std::string("製品版ステージを読み込みました：") + releaseStagePath;
     } else {
         // 読み込みに失敗しても不正な別ステージへ切り替えず、原因をデバッガへ通知する。
-        OutputDebugStringA("Release startup failed: Resources/Stages/SaveStage.json could not be loaded.\n");
+        const std::string message = std::string("Release startup failed: ") +
+            releaseStagePath + " could not be loaded.\n";
+        OutputDebugStringA(message.c_str());
     }
 #endif
 }
@@ -748,6 +750,7 @@ void StageEditor::Finalize() {
     titleStartParticles_.clear();
     titlePromptObject_.reset();
     stageSelectStage1Object_.reset();
+    controlsScreenObject_.reset();
     stageSelectStage2Object_.reset();
     stageLockLinks_.clear();
     stageLockBody_.reset();
@@ -808,6 +811,10 @@ void StageEditor::Update(Input* input) {
     movementKeyA_ = movementHudActive && input->PushKey(DIK_A);
     movementKeyD_ = movementHudActive && input->PushKey(DIK_D);
     movementKeySpace_ = movementHudActive && input->PushKey(DIK_SPACE);
+    movementKeyShift_ = movementHudActive &&
+        (input->PushKey(DIK_LSHIFT) || input->PushKey(DIK_RSHIFT));
+    movementButtonRb_ = movementHudActive &&
+        input->PushGamepadButton(XINPUT_GAMEPAD_RIGHT_SHOULDER);
     if (movementHudActive) {
         movementHudPlayingTime_ += deltaTime;
     }
@@ -883,22 +890,33 @@ void StageEditor::Update(Input* input) {
 
                 const float transitionProgress = startTransitionActive_
                     ? std::clamp(startTransitionTimer_ / kStartTransitionBuildDuration, 0.0f, 1.0f)
-                    : 0.0f;
+                    : std::clamp(titleGateTransition_ / kPrismSwitchTime, 0.0f, 1.0f);
                 const float time = titleAmbientBlockTimer_ * block.speed + block.phase;
                 const float direction = block.baseOffset.x < 0.0f ? -1.0f : 1.0f;
-                block.object->SetPosition({
-                    cameraPosition.x + block.baseOffset.x + std::sin(time * 0.7f) * 0.22f +
+                const Vector3 position{
+                    cameraPosition.x + block.baseOffset.x + std::sin(time * 0.7f) * 0.36f +
                         direction * transitionProgress * 7.5f,
                     cameraPosition.y + block.baseOffset.y + std::sin(time) * 0.42f,
                     cameraPosition.z + block.baseOffset.z + transitionProgress * 4.0f
-                });
-                block.object->SetRotation({time * 0.45f, time * 0.62f, time * 0.30f});
-                const float scale = block.scale * (0.88f + 0.12f * std::sin(time * 1.4f));
+                };
+                const float wave = 0.5f + 0.5f * std::sin(time * 2.2f);
+                const float sparkle = std::pow(wave, 7.0f);
+                const float fade = 1.0f - transitionProgress * 0.85f;
+                const float scale = block.scale * (0.90f + 0.35f * sparkle);
+                block.object->SetPosition(position);
                 block.object->SetScale({scale, scale, scale});
                 Vector4 transitionColor = block.color;
-                transitionColor.w *= 1.0f - transitionProgress * 0.75f;
+                transitionColor.w = (0.36f + 0.46f * sparkle) * fade;
                 block.object->SetColor(transitionColor);
                 block.object->Update();
+
+                // 小球の表面に小さな白い反射を置く。粒ごとに異なる位相で一瞬だけ強く光る。
+                const float glintSize = scale * (0.16f + 0.16f * sparkle);
+                block.highlight->SetPosition({position.x - scale * 0.34f,
+                    position.y + scale * 0.32f, position.z - scale * 0.91f});
+                block.highlight->SetScale({glintSize, glintSize, glintSize});
+                block.highlight->SetColor({0.94f, 0.98f, 1.0f, (0.26f + 0.72f * sparkle) * fade});
+                block.highlight->Update();
             }
         }
     } else {
@@ -1025,6 +1043,20 @@ void StageEditor::Update(Input* input) {
         }
     } else {
         titlePromptBlinkTimer_ = 0.0f;
+    }
+
+    if (mode_ == Mode::GamePlay && gameFlowState_ == GameFlowState::Controls && controlsScreenObject_) {
+        if (const Camera* camera = object3dCommon_->GetDefaultCamera()) {
+            constexpr float depth = 21.0f;
+            const float halfHeight = std::tan(camera->GetFovY() * 0.5f) * depth;
+            const float halfWidth = halfHeight * camera->GetAspectRatio();
+            const float scale = (std::min)(halfHeight / 4.1f, halfWidth / 6.0f);
+            const auto& position = camera->GetTranslate();
+            controlsScreenObject_->SetPosition({position.x, position.y, position.z + depth});
+            controlsScreenObject_->SetRotation({kPi * 0.5f, 0.0f, 0.0f});
+            controlsScreenObject_->SetScale({-scale, scale, scale});
+            controlsScreenObject_->Update();
+        }
     }
 
     if (stageSelectStage1Object_ && stageSelectStage2Object_ &&
@@ -1818,6 +1850,7 @@ void StageEditor::Draw3D() {
     // IntroCameraへ切り替わったフレームから描画を開始する。
     const bool drawStageContents = mode_ != Mode::GamePlay ||
         (gameFlowState_ != GameFlowState::Title &&
+         gameFlowState_ != GameFlowState::Controls &&
          gameFlowState_ != GameFlowState::StageSelect &&
          gameFlowState_ != GameFlowState::Clear &&
          (gameFlowState_ != GameFlowState::GimmickGuide || gimmickGuideFromPlaying_));
@@ -1887,11 +1920,12 @@ void StageEditor::Draw3D() {
     }
     if(cursorFrameObject_ && mode_==Mode::Editor) cursorFrameObject_->Draw();
 
-    // 背景ブロックを先に描画し、タイトル文字の読みやすさを最前面で保つ。
+    // 背景の球体を先に描画し、タイトル文字の読みやすさを最前面で保つ。
 #ifdef PLAYER_RELEASE
     if (mode_ == Mode::GamePlay && gameFlowState_ == GameFlowState::Title) {
         for (auto& block : titleAmbientBlocks_) {
             if (block.object) block.object->DrawParticle();
+            if (block.highlight) block.highlight->DrawParticle();
         }
     }
 #endif
@@ -1918,6 +1952,9 @@ void StageEditor::Draw3D() {
             if (titleDioramaJetVisible_ && titleDioramaJet_) titleDioramaJet_->DrawParticle();
         }
         if (titleGateTransition_ == 0.0f) titlePromptObject_->Draw();
+    }
+    if (mode_ == Mode::GamePlay && gameFlowState_ == GameFlowState::Controls && controlsScreenObject_) {
+        controlsScreenObject_->Draw();
     }
     if (mode_ == Mode::GamePlay &&
         gameFlowState_ == GameFlowState::StageSelect) {
@@ -2010,7 +2047,13 @@ void StageEditor::Draw() {
     }
 
     ImGui::SetNextWindowSize({330,720},ImGuiCond_FirstUseEver);
-    if(!ImGui::Begin("3D Stage Editor")){ImGui::End();return;}
+    ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.20f);
+    if (!ImGui::Begin("3Dステージエディタ###3D Stage Editor")) {
+        ImGui::End();
+        ImGui::PopFont();
+        return;
+    }
+    ImGui::PushTextWrapPos(0.0f);
     DrawModeSwitcher();
     ImGui::Separator();
     if(mode_==Mode::Editor){
@@ -2018,26 +2061,28 @@ void StageEditor::Draw() {
         DrawSelectedItemSettings();
         DrawTransformPanel();
         ImGui::Separator();
-        if(ImGui::Button("PLACE 3D OBJECT",{-1,36}))PlaceItem();
-        if(ImGui::Button("REMOVE NEAREST",{-1,30}))RemoveNearest();
-        if(ImGui::Button("ROTATE Y 90 deg",{-1,28}))RotateCursor();
-        if(ImGui::Button("Undo"))Undo(); ImGui::SameLine(); if(ImGui::Button("Redo"))Redo();
+        if(ImGui::Button("配置する",{-1,36}))PlaceItem();
+        if(ImGui::Button("カーソル位置の配置物を削除",{-1,30}))RemoveNearest();
+        if(ImGui::Button("Y軸で90度回転",{-1,28}))RotateCursor();
+        if(ImGui::Button("元に戻す"))Undo(); ImGui::SameLine(); if(ImGui::Button("やり直す"))Redo();
         DrawFilePanel();
         DrawPlaylistManager();
     }else{
-        ImGui::TextWrapped("GamePlayMode: placement cursor and editor input are disabled. Placed 3D objects remain in the stage.");
-        ImGui::TextWrapped("Player: A/D or Left/Right to move, Enter/Space or gamepad A to jump. W/S climbs ladders and Up enters doors.");
-        ImGui::Text("Player tile: %d, %d%s",
+        ImGui::TextWrapped("試遊中は配置カーソルと編集操作が無効になります。配置済みのオブジェクトはそのままです。");
+        ImGui::TextWrapped("移動：A/D または 左右キー\nジャンプ：Enter / Space または パッドのA\nはしご：W/S　扉に入る：上キー");
+        ImGui::Text("プレイヤーのマス：%d, %d%s",
             static_cast<int>(std::floor(playerPosition_.x / kTileWorldSize)),
             static_cast<int>(std::floor(playerPosition_.y / kTileWorldSize)),
-            playerGrounded_ ? " (grounded)" : "");
-        ImGui::Text("Stars: %d  Bubbles: %d  Keys: %d",collectedStars_,collectedBubbles_,keyCount_);
-        if(gameFlowState_==GameFlowState::Title) ImGui::TextColored({0.25f,0.75f,1.0f,1.0f},"TITLE: press Enter / gamepad A to start");
-        if(goalReached_) ImGui::TextColored({0.2f,1.0f,0.35f,1.0f},"COURSE CLEAR!");
-        ImGui::Text("Placed objects: %d",static_cast<int>(placements_.size()));
+            playerGrounded_ ? "（接地中）" : "");
+        ImGui::Text("星：%d　バブル：%d　鍵：%d",collectedStars_,collectedBubbles_,keyCount_);
+        if(gameFlowState_==GameFlowState::Title) ImGui::TextColored({0.25f,0.75f,1.0f,1.0f},"タイトル：Enter または パッドのAで開始");
+        if(goalReached_) ImGui::TextColored({0.2f,1.0f,0.35f,1.0f},"ステージクリア！");
+        ImGui::Text("配置物の数：%d",static_cast<int>(placements_.size()));
     }
     ImGui::Separator(); ImGui::TextWrapped("%s",status_.c_str());
+    ImGui::PopTextWrapPos();
     ImGui::End();
+    ImGui::PopFont();
 #endif
 }
 
@@ -2045,15 +2090,22 @@ void StageEditor::Draw() {
 // 注意事項: GPUリソースと描画パイプラインが初期化済みであることを前提とする。
 void StageEditor::DrawModeSwitcher() {
 #ifdef USE_IMGUI
-    ImGui::TextUnformatted("MODE");
+    ImGui::TextUnformatted("操作モード");
     int modeIndex=mode_==Mode::Editor?0:1;
-    const char* modeNames[]={"StageEditor","GamePlay"};
-    if(ImGui::Combo("App Mode",&modeIndex,modeNames,2))SetMode(modeIndex==0?Mode::Editor:Mode::GamePlay);
+    const char* modeNames[]={"ステージ編集","試遊"};
+    if(ImGui::Combo("モード",&modeIndex,modeNames,2))SetMode(modeIndex==0?Mode::Editor:Mode::GamePlay);
+    const float availableWidth = ImGui::GetContentRegionAvail().x;
+    const float halfWidth = (availableWidth - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+    const float minWidth = (std::max)(ImGui::CalcTextSize("編集モード").x,
+        ImGui::CalcTextSize("試遊モード").x) + ImGui::GetStyle().FramePadding.x * 2.0f;
+    const bool sideBySide = halfWidth >= minWidth;
+    const float buttonWidth = sideBySide ? halfWidth : -1.0f;
     ImGui::PushStyleColor(ImGuiCol_Button,mode_==Mode::Editor?ImVec4(.15f,.55f,.9f,1):ImVec4(.18f,.2f,.24f,1));
-    if(ImGui::Button("EditorMode",{150,38}))SetMode(Mode::Editor);
-    ImGui::PopStyleColor(); ImGui::SameLine();
+    if(ImGui::Button("編集モード",{buttonWidth,38}))SetMode(Mode::Editor);
+    ImGui::PopStyleColor();
+    if (sideBySide) ImGui::SameLine();
     ImGui::PushStyleColor(ImGuiCol_Button,mode_==Mode::GamePlay?ImVec4(.18f,.7f,.35f,1):ImVec4(.18f,.2f,.24f,1));
-    if(ImGui::Button("GamePlayMode",{150,38}))SetMode(Mode::GamePlay);
+    if(ImGui::Button("試遊モード",{buttonWidth,38}))SetMode(Mode::GamePlay);
     ImGui::PopStyleColor();
 #endif
 }
@@ -2062,19 +2114,29 @@ void StageEditor::DrawModeSwitcher() {
 // 注意事項: GPUリソースと描画パイプラインが初期化済みであることを前提とする。
 void StageEditor::DrawPalette() {
 #ifdef USE_IMGUI
-    const char* categories[]={"Basic Blocks","Gimmicks & Interactables","Enemies","System"};
-    if(ImGui::BeginTabBar("BlockCategoryTabs")){
+    const char* categories[] = {
+        "基本ブロック",
+        "ギミック",
+        "敵",
+        "システム",
+    };
+    if(ImGui::BeginTabBar("BlockCategoryTabs", ImGuiTabBarFlags_FittingPolicyScroll)){
         for(int categoryIndex=0;categoryIndex<4;++categoryIndex){
             if(ImGui::BeginTabItem(categories[categoryIndex])){
                 category_=static_cast<Category>(categoryIndex);
+                const float spacing = ImGui::GetStyle().ItemSpacing.x;
+                const float halfWidth = (ImGui::GetContentRegionAvail().x - spacing) * 0.5f;
+                const float padding = ImGui::GetStyle().FramePadding.x * 2.0f;
                 int column=0;
                 for(const auto& item:kItems){
                     if(item.category!=category_)continue;
-                    if(column++%2)ImGui::SameLine();
+                    const bool fitsHalf = ImGui::CalcTextSize(item.name).x + padding <= halfWidth;
+                    if (fitsHalf && column == 1) ImGui::SameLine();
+                    column = fitsHalf ? 1 - column : 0;
                     ImGui::PushID(item.id);
                     const bool selected=selectedItemId_==item.id;
                     if(selected)ImGui::PushStyleColor(ImGuiCol_Button,{0.2f,0.6f,0.2f,1});
-                    if(ImGui::Button(item.name,{145,30})){selectedItemId_=item.id;cursorScale_=IsTileItem(item.id)?Vector3{1,1,1}:item.defaultScale;UpdateCursorObject();}
+                    if(ImGui::Button(item.name,{fitsHalf ? halfWidth : -1.0f,30})){selectedItemId_=item.id;cursorScale_=IsTileItem(item.id)?Vector3{1,1,1}:item.defaultScale;UpdateCursorObject();}
                     if(selected)ImGui::PopStyleColor();
                     ImGui::PopID();
                 }
@@ -2090,21 +2152,21 @@ void StageEditor::DrawPalette() {
 // 注意事項: GPUリソースと描画パイプラインが初期化済みであることを前提とする。
 void StageEditor::DrawSelectedItemSettings(){
 #ifdef USE_IMGUI
-    if(selectedItemId_==8&&ImGui::CollapsingHeader("Moving Floor Settings",ImGuiTreeNodeFlags_DefaultOpen))
-        ImGui::DragFloat3("Move Offset",&movingFloorOffset_.x,1.0f,-20.0f,20.0f,"%.0f");
-    if(selectedItemId_==18&&ImGui::CollapsingHeader("Door Settings",ImGuiTreeNodeFlags_DefaultOpen)){
-        ImGui::SliderInt("Door ID Number",&selectedDoorId_,1,9,"ID: %d");ImGui::TextWrapped("Doors with the same ID connect to each other.");
+    if(selectedItemId_==8&&ImGui::CollapsingHeader("移動床の設定",ImGuiTreeNodeFlags_DefaultOpen))
+        ImGui::DragFloat3("移動量",&movingFloorOffset_.x,1.0f,-20.0f,20.0f,"%.0f");
+    if(selectedItemId_==18&&ImGui::CollapsingHeader("扉の設定",ImGuiTreeNodeFlags_DefaultOpen)){
+        ImGui::SliderInt("扉ID",&selectedDoorId_,1,9,"ID: %d");ImGui::TextWrapped("同じIDの扉同士がつながります。");
     }
-    if((selectedItemId_==4||selectedItemId_==5||selectedItemId_==19)&&ImGui::CollapsingHeader("P Switch Settings",ImGuiTreeNodeFlags_DefaultOpen))
-        ImGui::SliderInt("P Switch ID Number",&selectedSwitchId_,1,9,"ID: %d");
-    if(selectedItemId_==10&&ImGui::CollapsingHeader("Timed Block Settings",ImGuiTreeNodeFlags_DefaultOpen)){
-        ImGui::SliderInt("Group ID",&selectedTimedGroupId_,1,9);ImGui::SliderInt("Order ID",&selectedTimedOrderId_,0,9);
+    if((selectedItemId_==4||selectedItemId_==5||selectedItemId_==19)&&ImGui::CollapsingHeader("Pスイッチの設定",ImGuiTreeNodeFlags_DefaultOpen))
+        ImGui::SliderInt("PスイッチID",&selectedSwitchId_,1,9,"ID: %d");
+    if(selectedItemId_==10&&ImGui::CollapsingHeader("時限ブロックの設定",ImGuiTreeNodeFlags_DefaultOpen)){
+        ImGui::SliderInt("グループID",&selectedTimedGroupId_,1,9);ImGui::SliderInt("順番ID",&selectedTimedOrderId_,0,9);
     }
-    if(selectedItemId_==30&&ImGui::CollapsingHeader("Conveyor Settings",ImGuiTreeNodeFlags_DefaultOpen)){
-        if(ImGui::RadioButton("Move Left",selectedConveyorDirection_<0))selectedConveyorDirection_=-1;
+    if(selectedItemId_==30&&ImGui::CollapsingHeader("ベルトコンベアの設定",ImGuiTreeNodeFlags_DefaultOpen)){
+        if(ImGui::RadioButton("左へ運ぶ",selectedConveyorDirection_<0))selectedConveyorDirection_=-1;
         ImGui::SameLine();
-        if(ImGui::RadioButton("Move Right",selectedConveyorDirection_>0))selectedConveyorDirection_=1;
-        ImGui::TextDisabled("Carries the player while standing on top.");
+        if(ImGui::RadioButton("右へ運ぶ",selectedConveyorDirection_>0))selectedConveyorDirection_=1;
+        ImGui::TextDisabled("乗っている間、プレイヤーを運びます。");
     }
 #endif
 }
@@ -2113,19 +2175,26 @@ void StageEditor::DrawSelectedItemSettings(){
 // 注意事項: GPUリソースと描画パイプラインが初期化済みであることを前提とする。
 void StageEditor::DrawTransformPanel() {
 #ifdef USE_IMGUI
-    if(!ImGui::CollapsingHeader("16 x 16 Tile Placement",ImGuiTreeNodeFlags_DefaultOpen))return;
+    if(!ImGui::CollapsingHeader("16 × 16 マス配置",ImGuiTreeNodeFlags_DefaultOpen))return;
     const int gridX = static_cast<int>(std::floor(cursorPosition_.x / kTileWorldSize));
     const int gridY = static_cast<int>(std::floor(cursorPosition_.y / kTileWorldSize));
-    ImGui::Text("Grid: %d, %d", gridX, gridY);
-    ImGui::Text("Design pixels: %d, %d", gridX * kTileSizePixels, gridY * kTileSizePixels);
-    ImGui::Checkbox("Show 16x16 grid", &showGrid_);
+    ImGui::Text("マス座標：%d, %d", gridX, gridY);
+    ImGui::Text("ピクセル座標：%d, %d", gridX * kTileSizePixels, gridY * kTileSizePixels);
+    ImGui::Checkbox("マス目を表示", &showGrid_);
     if (!IsTileItem(selectedItemId_)) {
-        ImGui::DragFloat3("Object Rotation",&cursorRotation_.x,0.01f);
-        ImGui::DragFloat3("Logical Size / Collider",&cursorScale_.x,0.02f,0.02f,100.0f);
-        ImGui::TextDisabled("Model correction is defined per item, not per stage object.");
+        ImGui::DragFloat3("配置物の回転",&cursorRotation_.x,0.01f);
+        ImGui::DragFloat3("当たり判定のサイズ",&cursorScale_.x,0.02f,0.02f,100.0f);
+        ImGui::TextDisabled("見た目の補正は配置物の種類ごとに設定されています。");
     }
-    ImGui::TextDisabled("Left click/drag: place   Right click/drag: erase");
-    ImGui::TextDisabled("WASD: move cursor   Enter: place   Ctrl+Z/Y: history");
+    ImGui::TextDisabled("左クリック／ドラッグ：配置\n右クリック／ドラッグ：削除");
+    ImGui::TextDisabled("WASD：カメラ移動\nホイール：ズーム　R：回転");
+    if (const Camera* camera = object3dCommon_ ? object3dCommon_->GetDefaultCamera() : nullptr) {
+        const Vector3& viewAngle = camera->GetRotate();
+        constexpr float degreesPerRadian = 180.0f / kPi;
+        ImGui::TextDisabled("固定視点：上下 %.1f°／左右 %.1f°",
+            viewAngle.x * degreesPerRadian, viewAngle.y * degreesPerRadian);
+    }
+    ImGui::TextDisabled("Enter：カーソル位置に配置\nCtrl+Z/Y：元に戻す／やり直す");
 #endif
 }
 
@@ -2166,7 +2235,7 @@ void StageEditor::DrawGameView(float x,float y,float width,float height) {
             {x,y},{x+width,y+height},
             IM_COL32(10,20,72,48),IM_COL32(10,20,72,48),
             IM_COL32(118,35,126,42),IM_COL32(118,35,126,42));
-        // Release版は新規ゲームとしてSaveStage.jsonを開始するため、
+        // Release版は新規ゲームとして製品版ステージを開始するため、
         // 開発確認用のコンティニュー案内をタイトル画面へ表示しない。
 #ifdef PLAYER_RELEASE
     } else if (gameFlowState_ == GameFlowState::StageSelect) {
@@ -2632,11 +2701,12 @@ void StageEditor::DrawGameView(float x,float y,float width,float height) {
 
         }
 
-        // 左下へ上段A/D・下段SPACEの並びで操作キーを常時表示する。
+        // 左下に移動・ジャンプと空中ダッシュの操作キーを表示する。
         // 操作開始から10秒後は邪魔にならない濃度へ落とし、いずれかのキー入力中は
         // UI全体を100%へ戻したうえで、押されているキーだけを強く発光させる。
         const bool movementInputActive =
-            movementKeyA_ || movementKeyD_ || movementKeySpace_;
+            movementKeyA_ || movementKeyD_ || movementKeySpace_ ||
+            movementKeyShift_ || movementButtonRb_;
         const float movementHudOpacity =
             (movementHudPlayingTime_ < 10.0f || movementInputActive) ? 1.0f : 0.56f;
         const auto hudAlpha = [movementHudOpacity](int alpha) {
@@ -2680,8 +2750,13 @@ void StageEditor::DrawGameView(float x,float y,float width,float height) {
         drawMovementKey("A", {centerX - horizontalOffset, topY}, 17.0f, movementKeyA_);
         drawMovementKey("D", {centerX + horizontalOffset, topY}, 17.0f, movementKeyD_);
         drawMovementKey("SPACE", {centerX, topY + rowStep}, 39.0f, movementKeySpace_);
-        draw->AddText({centerX - 50.0f, topY + rowStep + 25.0f},
-            IM_COL32(205, 239, 255, 235), "AIR DASH: SHIFT / RB");
+        const float dashCenterX = centerX + 112.0f;
+        constexpr const char* dashLabel = "AIR DASH";
+        const ImVec2 dashLabelSize = ImGui::CalcTextSize(dashLabel);
+        draw->AddText({dashCenterX - dashLabelSize.x * 0.5f, topY - dashLabelSize.y * 0.5f},
+            IM_COL32(205, 239, 255, hudAlpha(235)), dashLabel);
+        drawMovementKey("SHIFT", {dashCenterX - 21.0f, topY + rowStep}, 30.0f, movementKeyShift_);
+        drawMovementKey("RB", {dashCenterX + 35.0f, topY + rowStep}, 17.0f, movementButtonRb_);
     }
 
     if (fallingFloorHintTime_ > 0.0f && width > 0.0f && height > 0.0f) {
@@ -2909,32 +2984,32 @@ void StageEditor::HandleEditorInput(float rectX, float rectY, float rectWidth, f
 #ifdef USE_IMGUI
     ImGuiIO& io=ImGui::GetIO();
     if(mode_!=Mode::Editor||!gameViewHovered_||io.WantTextInput)return;
-    if(ImGui::IsKeyPressed(ImGuiKey_A,true))cursorPosition_.x-=kTileWorldSize;
-    if(ImGui::IsKeyPressed(ImGuiKey_D,true))cursorPosition_.x+=kTileWorldSize;
-    if(ImGui::IsKeyPressed(ImGuiKey_W,true))cursorPosition_.y+=kTileWorldSize;
-    if(ImGui::IsKeyPressed(ImGuiKey_S,true))cursorPosition_.y-=kTileWorldSize;
     cursorPosition_.x=std::clamp(cursorPosition_.x,kTileWorldSize*0.5f,(static_cast<float>(stageWidth_)-0.5f)*kTileWorldSize);
     cursorPosition_.y=std::clamp(cursorPosition_.y,kTileWorldSize*0.5f,(static_cast<float>(stageHeight_)-0.5f)*kTileWorldSize);
     cursorPosition_.z=0.0f;
 
     int mouseGridX = -1;
     int mouseGridY = -1;
-    const bool mouseOnGrid = MouseToGrid(
+    // カメラ移動でマウス直下のマスが変わっても、選択中のマスを維持する。
+    const bool cameraPanning = !io.KeyCtrl && !io.KeyAlt &&
+        (ImGui::IsKeyDown(ImGuiKey_W) != ImGui::IsKeyDown(ImGuiKey_S) ||
+         ImGui::IsKeyDown(ImGuiKey_A) != ImGui::IsKeyDown(ImGuiKey_D));
+    const bool mouseOnGrid = !cameraPanning && MouseToGrid(
         io.MousePos.x, io.MousePos.y,
         rectX, rectY, rectWidth, rectHeight,
         mouseGridX, mouseGridY
     );
     if (mouseOnGrid) {
         cursorPosition_ = GridToWorld(mouseGridX, mouseGridY);
-        const bool leftPainting = ImGui::IsMouseDown(ImGuiMouseButton_Left);
+        const bool leftPainting = !io.KeyAlt && ImGui::IsMouseDown(ImGuiMouseButton_Left);
         const bool rightPainting = ImGui::IsMouseDown(ImGuiMouseButton_Right);
         if ((leftPainting || rightPainting) &&
             (mouseGridX != lastPaintGridX_ || mouseGridY != lastPaintGridY_)) {
-            if (leftPainting) {
+            if (rightPainting) {
+                EraseTile(mouseGridX, mouseGridY);
+            } else {
                 if (IsTileItem(selectedItemId_)) PaintTile(mouseGridX, mouseGridY);
                 else PlaceItem();
-            } else {
-                EraseTile(mouseGridX, mouseGridY);
             }
             lastPaintGridX_ = mouseGridX;
             lastPaintGridY_ = mouseGridY;
@@ -3002,7 +3077,7 @@ bool StageEditor::MouseToGrid(
 // 注意事項: GPUリソースと描画パイプラインが初期化済みであることを前提とする。
 void StageEditor::DrawGridOverlay(float rectX, float rectY, float rectWidth, float rectHeight) {
 #ifdef USE_IMGUI
-    if (!showGrid_ || !object3dCommon_ || !object3dCommon_->GetDefaultCamera()) return;
+    if (!object3dCommon_ || !object3dCommon_->GetDefaultCamera()) return;
     const Matrix4x4& viewProjection = object3dCommon_->GetDefaultCamera()->GetViewProjectionMatrix();
     auto project = [&](const Vector3& point, ImVec2& screen) {
         const Vector4 clip = TransformPoint4({point.x, point.y, point.z, 1.0f}, viewProjection);
@@ -3017,20 +3092,42 @@ void StageEditor::DrawGridOverlay(float rectX, float rectY, float rectWidth, flo
     };
     ImDrawList* draw = ImGui::GetWindowDrawList();
     draw->PushClipRect({rectX, rectY}, {rectX + rectWidth, rectY + rectHeight}, true);
-    const ImU32 gridColor = IM_COL32(90, 175, 255, 70);
-    for (int x = 0; x <= stageWidth_; ++x) {
-        ImVec2 a{}, b{};
-        if (project({x * kTileWorldSize, 0.0f, 0.01f}, a) &&
-            project({x * kTileWorldSize, stageHeight_ * kTileWorldSize, 0.01f}, b)) {
-            draw->AddLine(a, b, gridColor, 1.0f);
+    if (showGrid_) {
+        const ImU32 gridColor = IM_COL32(90, 175, 255, 70);
+        for (int x = 0; x <= stageWidth_; ++x) {
+            ImVec2 a{}, b{};
+            if (project({x * kTileWorldSize, 0.0f, 0.01f}, a) &&
+                project({x * kTileWorldSize, stageHeight_ * kTileWorldSize, 0.01f}, b)) {
+                draw->AddLine(a, b, gridColor, 1.0f);
+            }
+        }
+        for (int y = 0; y <= stageHeight_; ++y) {
+            ImVec2 a{}, b{};
+            if (project({0.0f, y * kTileWorldSize, 0.01f}, a) &&
+                project({stageWidth_ * kTileWorldSize, y * kTileWorldSize, 0.01f}, b)) {
+                draw->AddLine(a, b, gridColor, 1.0f);
+            }
         }
     }
-    for (int y = 0; y <= stageHeight_; ++y) {
-        ImVec2 a{}, b{};
-        if (project({0.0f, y * kTileWorldSize, 0.01f}, a) &&
-            project({stageWidth_ * kTileWorldSize, y * kTileWorldSize, 0.01f}, b)) {
-            draw->AddLine(a, b, gridColor, 1.0f);
-        }
+    // 実際の1マスは拡大せず、選択位置の目印だけを画面座標で表示する。
+    // セルが数ピクセルに縮む距離でも、濃い縁付きのカーソルを見失わない。
+    ImVec2 center{};
+    if (project(cursorPosition_, center) &&
+        center.x >= rectX && center.x <= rectX + rectWidth &&
+        center.y >= rectY && center.y <= rectY + rectHeight) {
+        constexpr float half = 9.0f;
+        constexpr float corner = 5.0f;
+        const auto brackets = [&](ImU32 color, float thickness) {
+            for (int sx : {-1, 1}) {
+                for (int sy : {-1, 1}) {
+                    const ImVec2 p{center.x + sx * half, center.y + sy * half};
+                    draw->AddLine(p, {p.x - sx * corner, p.y}, color, thickness);
+                    draw->AddLine(p, {p.x, p.y - sy * corner}, color, thickness);
+                }
+            }
+        };
+        brackets(IM_COL32(14, 19, 41, 245), 4.0f);
+        brackets(IM_COL32(151, 237, 255, 255), 2.0f);
     }
     draw->PopClipRect();
 #else
@@ -3054,7 +3151,7 @@ void StageEditor::PaintTile(int gridX, int gridY) {
         tile.scale = {1.0f, 1.0f, 1.0f};
         tileObjects_[index] = CreateObject(tile);
     }
-    status_ = "Painted 16x16 tile";
+    status_ = "マスに配置しました";
 }
 
 // 処理概要: StageEditorが担当する「EraseTile」処理を実行する。
@@ -3065,7 +3162,7 @@ void StageEditor::EraseTile(int gridX, int gridY) {
         PushUndo();
         tiles_[index] = 0;
         if (index < static_cast<int>(tileObjects_.size())) tileObjects_[index].reset();
-        status_ = "Erased tile";
+        status_ = "マスを空にしました";
         return;
     }
     cursorPosition_ = GridToWorld(gridX, gridY);
@@ -3080,7 +3177,7 @@ void StageEditor::SetMode(Mode mode){
     prismTransitionOnCovered_ = {};
     mode_=mode;
     if (mode_ == Mode::GamePlay) { ResetPlayer(); gameFlowState_=GameFlowState::Title; RefreshSaveDataAvailability(); }
-    status_=mode==Mode::Editor?"EditorMode enabled":"GamePlayMode enabled";
+    status_=mode==Mode::Editor?"編集モードに切り替えました":"試遊モードに切り替えました";
 }
 
 // 処理概要: フレーム入力と経過時間を反映し、担当する状態を更新する。
@@ -3139,6 +3236,7 @@ void StageEditor::UpdateFallingFloorHint(float deltaTime) {
         fallingFloorHintSeen_ = true;
         fallingFloorHintTime_ = deltaTime;
         movementKeyA_ = movementKeyD_ = movementKeySpace_ = false;
+        movementKeyShift_ = movementButtonRb_ = false;
     }
 }
 
@@ -3215,19 +3313,19 @@ void StageEditor::UpdateGameFlow(Input* input) {
                 gameFlowState_ = GameFlowState::Playing;
                 gimmickGuideFromPlaying_ = false;
                 suppressStartJumpUntilReleased_ = true;
-                status_ = "Gimmick guide closed";
+                status_ = "ギミックガイドを閉じました";
             });
         } else if (!gimmickGuideFromPlaying_ && escapePressed) {
             BeginPrismTransition([this] {
                 gameFlowState_ = GameFlowState::StageSelect;
-                status_ = "Returned to stage select";
+                status_ = "ステージ選択に戻りました";
             });
         } else if (!gimmickGuideFromPlaying_ && acceptGuide) {
             BeginPrismTransition([this] {
                 gameFlowState_ = GameFlowState::IntroCamera;
                 introCameraTimer_ = 0.0f;
                 suppressStartJumpUntilReleased_ = true;
-                status_ = "Gimmick guide accepted";
+                status_ = "ギミックガイドの確認を完了しました";
             });
         }
         return;
@@ -3236,7 +3334,7 @@ void StageEditor::UpdateGameFlow(Input* input) {
     if (gameFlowState_ == GameFlowState::Playing && input->TriggerKey(DIK_TAB)) {
         BeginPrismTransition([this] {
             OpenGimmickGuide(true);
-            status_ = "Gimmick guide opened";
+            status_ = "ギミックガイドを開きました";
         });
         return;
     }
@@ -3245,7 +3343,7 @@ void StageEditor::UpdateGameFlow(Input* input) {
         BeginPrismTransition([this] {
             gameFlowState_ = pauseReturnState_;
             suppressStartJumpUntilReleased_ = true;
-            status_ = "Pause closed";
+            status_ = "一時停止を解除しました";
         });
         return;
     }
@@ -3258,7 +3356,7 @@ void StageEditor::UpdateGameFlow(Input* input) {
         pauseMenuPulseTimer_ = 0.0f;
         BeginPrismTransition([this] {
             gameFlowState_ = GameFlowState::Pause;
-            status_ = "Pause opened";
+            status_ = "一時停止しました";
         });
         return;
     }
@@ -3274,7 +3372,7 @@ void StageEditor::UpdateGameFlow(Input* input) {
             titleAmbientBlockTimer_ = 0.0f;
             titleStartParticles_.clear();
             RefreshSaveDataAvailability();
-            status_ = "Returned to title";
+            status_ = "タイトルに戻りました";
         });
         return;
     }
@@ -3302,7 +3400,7 @@ void StageEditor::UpdateGameFlow(Input* input) {
                     countdownImpactBeat_ = -1;
                     countdownImpactEmitted_ = false;
                     suppressStartJumpUntilReleased_ = true;
-                    status_ = std::string("Restarted: ") + stage.label;
+                    status_ = std::string("再開しました：") + stage.label;
                 } else {
                     gameFlowState_ = GameFlowState::Pause;
                     ShowRuntimeMessage("STAGE LOAD FAILED", 1.5f);
@@ -3313,7 +3411,7 @@ void StageEditor::UpdateGameFlow(Input* input) {
                 ResetRuntimeState();
                 gameFlowState_ = GameFlowState::StageSelect;
                 stageSelectPulseTimer_ = 0.0f;
-                status_ = "Returned to stage select";
+                status_ = "ステージ選択に戻りました";
             });
         }
         return;
@@ -3328,10 +3426,7 @@ void StageEditor::UpdateGameFlow(Input* input) {
 
         if (previousTimer < startTransitionSwitchTime &&
             startTransitionTimer_ >= startTransitionSwitchTime) {
-            // 暗転の中央でステージへ切り替え、操作可能状態へ直接入らず
-            // スタートからゴールを見せる導入カメラへ接続する。
-            gameFlowState_ = GameFlowState::IntroCamera;
-            introCameraTimer_ = 0.0f;
+            gameFlowState_ = GameFlowState::Controls;
         }
 
         if (startTransitionTimer_ >= startTransitionDuration) {
@@ -3350,10 +3445,9 @@ void StageEditor::UpdateGameFlow(Input* input) {
             EmitTitleStartParticles(true);
         }
         if (previous < kPrismSwitchTime && titleGateTransition_ >= kPrismSwitchTime) {
-            gameFlowState_ = GameFlowState::StageSelect;
-            stageSelectPulseTimer_ = 0.0f;
+            gameFlowState_ = GameFlowState::Controls;
             titleStartParticles_.clear();
-            status_ = "Stage select opened";
+            status_ = "操作説明を開きました";
         }
         if (titleGateTransition_ >= kPrismEndTime) titleGateTransition_ = 0.0f;
         return;
@@ -3384,7 +3478,7 @@ void StageEditor::UpdateGameFlow(Input* input) {
                     // ロード後に登場ギミックを確認し、決定後に従来の遷移へ進む。
                     OpenGimmickGuide(false);
                     suppressStartJumpUntilReleased_ = true;
-                    status_ = std::string("Release stage selected: ") +
+                    status_ = std::string("製品版ステージを選びました：") +
                         stage.label;
                 } else {
                     ShowRuntimeMessage("STAGE LOAD FAILED", 1.5f);
@@ -3471,7 +3565,20 @@ void StageEditor::UpdateGameFlow(Input* input) {
         input->TriggerGamepadButton(XINPUT_GAMEPAD_A);
     const bool continueGame = input->TriggerKey(DIK_C) ||
         input->TriggerGamepadButton(XINPUT_GAMEPAD_Y);
-    if (gameFlowState_ == GameFlowState::Title) {
+    if (gameFlowState_ == GameFlowState::Controls) {
+        if (accept) {
+            BeginPrismTransition([this] {
+#ifdef PLAYER_RELEASE
+                gameFlowState_ = GameFlowState::StageSelect;
+                stageSelectPulseTimer_ = 0.0f;
+#else
+                gameFlowState_ = GameFlowState::IntroCamera;
+                introCameraTimer_ = 0.0f;
+                suppressStartJumpUntilReleased_ = true;
+#endif
+            });
+        }
+    } else if (gameFlowState_ == GameFlowState::Title) {
 #ifdef PLAYER_RELEASE
         if (accept) {
             selectedReleaseStage_ = 0;
@@ -3505,7 +3612,7 @@ void StageEditor::UpdateGameFlow(Input* input) {
             BeginPrismTransition([this] {
                 ResetRuntimeState();
                 gameFlowState_ = GameFlowState::StageSelect;
-                status_ = "Returned to stage select after clear";
+                status_ = "クリア後、ステージ選択に戻りました";
             });
         }
     }
@@ -3547,6 +3654,7 @@ void StageEditor::ResetRuntimeState() {
     movementKeyA_ = false;
     movementKeyD_ = false;
     movementKeySpace_ = false;
+    movementKeyShift_ = movementButtonRb_ = false;
     gimmickGuideFromPlaying_ = false;
     selectedGimmickGuideCategory_ = 0;
     selectedGimmickGuideEntry_ = 0;
@@ -3602,15 +3710,13 @@ void StageEditor::ResetRuntimeState() {
         if (placements_[i].itemId == 25) playerRespawnPosition_ = placements_[i].position;
         if (placements_[i].itemId == 5) runtimePlacementActive_[i] = 0;
         // 新規ゲームでは使用済み表示も初期色へ戻す。
-        if ((placements_[i].itemId == 26 || placements_[i].itemId == 31) &&
+        if (placements_[i].itemId == 31 &&
             i < objects_.size() && objects_[i]) {
             if (const ItemDefinition* definition=FindItem(placements_[i].itemId)) {
                 objects_[i]->SetColor(definition->color);
             }
-            if (placements_[i].itemId == 31) {
-                objects_[i]->SetModel(ModelManager::Load(
-                    "Resources/System/PrismSaveFlag", "prism_save_flag_inactive.obj"));
-            }
+            objects_[i]->SetModel(ModelManager::Load(
+                "Resources/System/PrismSaveFlag", "prism_save_flag_inactive.obj"));
         }
     }
     playerRespawnPosition_.z = 0.0f;
@@ -3643,6 +3749,30 @@ void StageEditor::RespawnPlayer(bool damaged) {
     if (damaged) ShowRuntimeMessage("DAMAGE!  RESPAWN", 1.2f);
     if (playerObject_) {
         ApplyPlayerVisualTransform();
+    }
+}
+
+void StageEditor::RestoreDefeatedEnemies() {
+    for (size_t i = 0; i < placements_.size(); ++i) {
+        if (placements_[i].itemId < 22 || placements_[i].itemId > 24 ||
+            IsRuntimePlacementActive(i)) continue;
+
+        runtimePlacementPositions_[i] = placements_[i].position;
+        auto& behavior = runtimeEnemyBehaviors_[i];
+        behavior = CreateEnemyBehavior(placements_[i].itemId, (i % 2 == 0) ? 1.0f : -1.0f);
+        runtimePlacementActive_[i] = 1;
+        runtimePlacementTouching_[i] = 0;
+        if (i < objects_.size() && objects_[i]) {
+            ApplyPlacementVisualTransform(objects_[i].get(), placements_[i], placements_[i].position);
+            if (behavior->UsesFacingRotation()) {
+                Vector3 rotation = GetPlacementModelRotation(placements_[i]);
+                rotation.y += behavior->GetFacingAngle();
+                objects_[i]->SetRotation(rotation);
+            }
+            if (const auto* definition = FindItem(placements_[i].itemId)) {
+                objects_[i]->SetColor(definition->color);
+            }
+        }
     }
 }
 
@@ -3769,6 +3899,7 @@ void StageEditor::UpdateRespawnEffect(float deltaTime) {
             return;
         }
         RespawnPlayer(false);
+        RestoreDefeatedEnemies();
         playerFlashTimer_ = 0.65f;
         playerDamageCooldown_ = 1.0f;
         ShowRuntimeMessage(
@@ -3817,7 +3948,11 @@ bool StageEditor::SaveProgressAt(size_t placementIndex) {
     }
     root["inactive_placement_ids"] = nlohmann::json::array();
     for (size_t i = 0; i < placements_.size() && i < runtimePlacementActive_.size(); ++i) {
-        if (runtimePlacementActive_[i] == 0) root["inactive_placement_ids"].push_back(placements_[i].id);
+        // 倒れた敵の消滅は今回の挑戦だけに適用する。
+        const int itemId = placements_[i].itemId;
+        if (runtimePlacementActive_[i] == 0 && (itemId < 22 || itemId > 24)) {
+            root["inactive_placement_ids"].push_back(placements_[i].id);
+        }
     }
 
     std::ofstream output(kProgressSavePath);
@@ -3873,8 +4008,6 @@ bool StageEditor::LoadSavedProgress() {
                         objects_[i]->SetModel(ModelManager::Load(
                             "Resources/System/PrismSaveFlag", "prism_save_flag_active.obj"));
                         objects_[i]->SetColor({1.0f,1.0f,1.0f,1.0f});
-                    } else if (i<objects_.size()&&objects_[i]&&placements_[i].itemId==26) {
-                        objects_[i]->SetColor({1.0f,0.85f,0.15f,1.0f});
                     }
                     break;
                 }
@@ -3889,8 +4022,6 @@ bool StageEditor::LoadSavedProgress() {
                         objects_[i]->SetModel(ModelManager::Load(
                             "Resources/System/PrismSaveFlag", "prism_save_flag_active.obj"));
                         objects_[i]->SetColor({1.0f,1.0f,1.0f,1.0f});
-                    } else if (i<objects_.size()&&objects_[i]&&placements_[i].itemId==26) {
-                        objects_[i]->SetColor({1.0f,0.85f,0.15f,1.0f});
                     }
                     break;
                 }
@@ -4136,12 +4267,47 @@ void StageEditor::UpdateEnemies(float deltaTime) {
         context.isBlocked = [this](const Vector3& position, float halfX, float halfY) {
             return IsPlacementBlocked(position, halfX, halfY);
         };
-        context.isSolidTile = [this](int gridX, int gridY) {
-            return IsCollisionSolid(gridX, gridY);
+        context.findStandingHeight = [this, halfY = context.halfExtents.y]
+            (float x, float minY, float maxY) -> std::optional<float> {
+            const int gridX = static_cast<int>(std::floor(x / kTileWorldSize));
+            if (gridX < 0 || gridX >= stageWidth_) return std::nullopt;
+
+            std::optional<float> highest;
+            const auto consider = [&](float centerY) {
+                if (centerY >= minY && centerY <= maxY && (!highest || centerY > *highest)) {
+                    highest = centerY;
+                }
+            };
+            // 通常の床では、従来どおりタイルの中心に敵の高さを合わせる。
+            const float tileOffset = (std::max)(halfY, kTileWorldSize * 0.5f);
+            const int firstRow = (std::max)(0, static_cast<int>(
+                std::ceil((minY - tileOffset) / kTileWorldSize)) - 1);
+            const int lastRow = (std::min)(stageHeight_ - 1, static_cast<int>(
+                std::floor((maxY - tileOffset) / kTileWorldSize)) - 1);
+            for (int y = firstRow; y <= lastRow; ++y) {
+                if (IsCollisionSolid(gridX, y)) consider((y + 1) * kTileWorldSize + tileOffset);
+            }
+
+            // 崩れる床はタイルではないため、実行中の位置と衝突状態を調べる。
+            for (size_t floor = 0; floor < placements_.size(); ++floor) {
+                if (placements_[floor].itemId != 28 || !IsRuntimePlacementActive(floor) ||
+                    floor >= runtimeFallingFloors_.size() || !runtimeFallingFloors_[floor] ||
+                    !runtimeFallingFloors_[floor]->IsCollisionEnabled()) continue;
+                const float halfX = GetPlacementHalfExtents(placements_[floor]).x;
+                if (std::abs(x - GetRuntimePlacementPosition(floor).x) <= halfX) {
+                    consider(GetFallingFloorTop(floor) + halfY + 0.001f);
+                }
+            }
+            return highest;
         };
 
         const EnemyUpdateResult result = runtimeEnemyBehaviors_[i]->Update(context);
         runtimePlacementPositions_[i] = result.position;
+        if (result.fellOutOfStage) {
+            runtimePlacementActive_[i] = 0;
+            runtimePlacementTouching_[i] = 0;
+            continue;
+        }
         if (result.alertStarted) ShowRuntimeMessage("CHASER ALERT!", 0.8f);
         if (result.hasColorOverride && i < objects_.size() && objects_[i]) {
             objects_[i]->SetColor(result.color);
@@ -4224,6 +4390,13 @@ void StageEditor::MovePlayerVertical(float amount) {
 
 // 処理概要: StageEditorが担当する「ResolvePlacedSolidCollisions」処理を実行する。
 // 注意事項: 呼び出し順序と所有データの整合性を保ちながら状態を更新する。
+float StageEditor::GetFallingFloorTop(size_t index) const {
+    constexpr float fallingFloorMeshTop = 0.15f;
+    const auto& placement = placements_[index];
+    return GetPlacementModelPosition(placement, GetRuntimePlacementPosition(index)).y +
+        fallingFloorMeshTop * GetPlacementModelScale(placement).y;
+}
+
 void StageEditor::ResolvePlacedSolidCollisions(float previousPlayerBottom) {
     constexpr float epsilon = 0.001f;
     for (size_t i = 0; i < placements_.size(); ++i) {
@@ -4246,9 +4419,7 @@ void StageEditor::ResolvePlacedSolidCollisions(float previousPlayerBottom) {
             const Vector3 floorHalfExtents = GetPlacementHalfExtents(placements_[i]);
             const float floorHalfX = floorHalfExtents.x;
             // 薄い板のOBJ上面を着地面にする。タイルと同じ高さに補正しない。
-            constexpr float fallingFloorMeshTop = 0.15f;
-            const float floorTop = GetPlacementModelPosition(placements_[i], floorPosition).y +
-                fallingFloorMeshTop * GetPlacementModelScale(placements_[i]).y;
+            const float floorTop = GetFallingFloorTop(i);
             const float playerBottom = playerPosition_.y - kPlayerHalfSize;
             const bool overlapsHorizontally =
                 std::abs(playerPosition_.x - floorPosition.x) < kPlayerTileHalfWidth + floorHalfX;
@@ -4295,6 +4466,41 @@ void StageEditor::ResolvePlacedSolidCollisions(float previousPlayerBottom) {
 
 // 処理概要: フレーム入力と経過時間を反映し、担当する状態を更新する。
 // 注意事項: 描画前に呼び出し、前フレームの状態との順序を保つ。
+void StageEditor::TryStompEnemy(float previousPlayerBottom) {
+    const float bottom = playerPosition_.y - kPlayerHalfSize;
+    if (playerVelocity_.y >= 0.0f || bottom >= previousPlayerBottom) return;
+
+    // 足裏が上面を横切った敵のうち、最初に当たる（最も高い）敵だけを踏む。
+    size_t target = placements_.size();
+    float targetTop = bottom - 0.001f;
+    for (size_t i = 0; i < placements_.size(); ++i) {
+        const int itemId = placements_[i].itemId;
+        if (itemId < 22 || itemId > 24 || !IsRuntimePlacementActive(i)) continue;
+        const Vector3 position = GetRuntimePlacementPosition(i);
+        const Vector3 half = GetPlacementHalfExtents(placements_[i]);
+        const float top = position.y + half.y;
+        if (top <= targetTop || top > previousPlayerBottom + 0.015f) continue;
+        if (std::abs(playerPosition_.x - position.x) >= kPlayerTileHalfWidth + half.x - 0.02f) continue;
+        target = i;
+        targetTop = top;
+    }
+    if (target == placements_.size()) return;
+
+    runtimePlacementActive_[target] = 0;
+    runtimePlacementTouching_[target] = 0;
+    playerPosition_.y = targetTop + kPlayerHalfSize + 0.005f;
+    playerVelocity_.y = playerTuning_.jumpSpeed * 0.86f;
+    playerGrounded_ = false;
+    playerJumpBoostTime_ = 0.0f;
+    playerVerticalJump_ = false;
+    if (airDashUsed_) airDashReadyFlash_ = 0.16f;
+    airDashUsed_ = false;
+    airDashFrames_ = 0;
+    EmitParticleBurst("jump_streak.obj", {playerPosition_.x, targetTop, -0.35f},
+        {0.66f, 0.95f, 1.0f, 1.0f}, 10, 0.65f, 0.32f, 1.5f, 0.45f);
+    ShowRuntimeMessage("STOMP!", 0.7f);
+}
+
 void StageEditor::UpdateGimmickCollisions(Input* input, float deltaTime) {
     const bool enterDoor = input &&
         (input->PushKey(DIK_W) || input->PushKey(DIK_UP) || input->GetLeftStickY() > 0.5f);
@@ -4461,22 +4667,6 @@ void StageEditor::UpdateGimmickCollisions(Input* input, float deltaTime) {
             }
             break;
         }
-        case 26: // Checkpoint
-            if (!wasTouching && i < runtimeSavePointUsed_.size() && runtimeSavePointUsed_[i] == 0) {
-                // 一度有効化したCheckpointは、以後接触しても復帰地点を書き換えない。
-                runtimeSavePointUsed_[i] = 1;
-                SetRespawnFromPlacement(i);
-                if (i < objects_.size() && objects_[i]) {
-                    objects_[i]->SetColor({1.0f,0.85f,0.15f,1.0f});
-                }
-                Vector3 origin = GetRuntimePlacementPosition(i);
-                origin.y += 0.18f;
-                origin.z -= 0.35f;
-                EmitParticleBurst("checkpoint_light.obj", origin,
-                    {0.32f, 1.0f, 0.77f, 1.0f}, 9, 0.13f, 0.27f, 1.65f, 0.74f);
-                ShowRuntimeMessage("CHECKPOINT!", 1.4f);
-            }
-            break;
         case 31: // Save Point
             if (!wasTouching && i < runtimeSavePointUsed_.size() && runtimeSavePointUsed_[i] == 0) {
                 SetRespawnFromPlacement(i);
@@ -4825,6 +5015,7 @@ void StageEditor::UpdatePlayer(Input* input) {
     playerGrounded_ = false;
     supportingFallingFloor_ = static_cast<size_t>(-1);
     MovePlayerVertical(playerVelocity_.y * deltaTime);
+    TryStompEnemy(previousPlayerBottom);
     UpdateGimmickCollisions(input, deltaTime);
     if (goalReached_) {
         return;
@@ -4910,7 +5101,7 @@ void StageEditor::PlaceItem(){
     else if(item->id==10)p.variant=selectedTimedGroupId_*10+selectedTimedOrderId_;
     else if(item->id==30)p.variant=selectedConveyorDirection_;
     if(item->id==8)p.moveOffset=movingFloorOffset_;
-    placements_.push_back(p); RebuildObjects(); status_="Placed stage object: "+std::string(item->name);
+    placements_.push_back(p); RebuildObjects(); status_="配置しました："+std::string(item->name);
 }
 
 // 処理概要: 指定された要素を管理対象から取り除く。
@@ -4920,20 +5111,20 @@ void StageEditor::RemoveNearest(){
     const int gridY = static_cast<int>(std::floor(cursorPosition_.y / kTileWorldSize));
     const int tileIndex = TileIndex(gridX, gridY);
     if (tileIndex >= 0 && tiles_[tileIndex] != 0) {
-        PushUndo(); tiles_[tileIndex] = 0; if(tileIndex<static_cast<int>(tileObjects_.size()))tileObjects_[tileIndex].reset(); status_="Removed tile"; return;
+        PushUndo(); tiles_[tileIndex] = 0; if(tileIndex<static_cast<int>(tileObjects_.size()))tileObjects_[tileIndex].reset(); status_="マスを空にしました"; return;
     }
     // JSONから読み込んだ旧配置に小さな座標ずれが残っていても、同じグリッドセル内なら
     // 削除できるよう半径をセル対角の半分より少し広くする。隣接セルの中心までは届かない。
-    const int index=FindNearestPlacement(0.75f); if(index<0){status_="No object at cursor";return;}
-    PushUndo(); placements_.erase(placements_.begin()+index); objects_.erase(objects_.begin()+index); status_="Removed nearest object";
+    const int index=FindNearestPlacement(0.75f); if(index<0){status_="カーソル位置に配置物がありません";return;}
+    PushUndo(); placements_.erase(placements_.begin()+index); objects_.erase(objects_.begin()+index); status_="最寄りの配置物を削除しました";
 }
 
 // 処理概要: StageEditorが担当する「RotateCursor」処理を実行する。
 // 注意事項: 呼び出し順序と所有データの整合性を保ちながら状態を更新する。
 void StageEditor::RotateCursor(){
-    if (IsTileItem(selectedItemId_)) { status_="Tiles do not require rotation"; return; }
+    if (IsTileItem(selectedItemId_)) { status_="このタイルは回転不要です"; return; }
     const int index=FindNearestPlacement(0.25f);
-    if(index>=0){PushUndo();placements_[index].rotation.y+=kPi*0.5f;if(placements_[index].rotation.y>=kPi*2)placements_[index].rotation.y-=kPi*2;objects_[index]=CreateObject(placements_[index]);status_="Rotated placed block";return;}
+    if(index>=0){PushUndo();placements_[index].rotation.y+=kPi*0.5f;if(placements_[index].rotation.y>=kPi*2)placements_[index].rotation.y-=kPi*2;objects_[index]=CreateObject(placements_[index]);status_="配置物を回転しました";return;}
     cursorRotation_.y+=kPi*0.5f;if(cursorRotation_.y>=kPi*2)cursorRotation_.y-=kPi*2;UpdateCursorObject();
 }
 
@@ -5091,20 +5282,20 @@ void StageEditor::UpdateCursorObject(){
 
 StageEditor::Snapshot StageEditor::MakeSnapshot()const{return{tiles_,placements_,nextPlacementId_};}
 void StageEditor::PushUndo(){undoStack_.push_back(MakeSnapshot());if(undoStack_.size()>100)undoStack_.erase(undoStack_.begin());redoStack_.clear();}
-void StageEditor::Undo(){if(undoStack_.empty())return;redoStack_.push_back(MakeSnapshot());auto s=undoStack_.back();undoStack_.pop_back();tiles_=std::move(s.tiles);placements_=std::move(s.placements);nextPlacementId_=s.nextId;RebuildObjects();status_="Undo";}
-void StageEditor::Redo(){if(redoStack_.empty())return;undoStack_.push_back(MakeSnapshot());auto s=redoStack_.back();redoStack_.pop_back();tiles_=std::move(s.tiles);placements_=std::move(s.placements);nextPlacementId_=s.nextId;RebuildObjects();status_="Redo";}
+void StageEditor::Undo(){if(undoStack_.empty())return;redoStack_.push_back(MakeSnapshot());auto s=undoStack_.back();undoStack_.pop_back();tiles_=std::move(s.tiles);placements_=std::move(s.placements);nextPlacementId_=s.nextId;RebuildObjects();status_="元に戻す";}
+void StageEditor::Redo(){if(redoStack_.empty())return;undoStack_.push_back(MakeSnapshot());auto s=redoStack_.back();redoStack_.pop_back();tiles_=std::move(s.tiles);placements_=std::move(s.placements);nextPlacementId_=s.nextId;RebuildObjects();status_="やり直す";}
 
-void StageEditor::NewStage(){placements_.clear();tiles_.assign(stageWidth_*stageHeight_,0);tileObjects_.clear();tileObjects_.resize(tiles_.size());objects_.clear();nextPlacementId_=1;undoStack_.clear();redoStack_.clear();currentFile_.clear();stageName_="new_stage";cursorPosition_=GridToWorld(0,2);cursorRotation_={};const auto* item=FindItem(selectedItemId_);cursorScale_=(item&&!IsTileItem(item->id))?item->defaultScale:Vector3{1,1,1};UpdateCursorObject();ResetPlayer();status_="New empty 16x16 tile stage - enter a name before saving";}
+void StageEditor::NewStage(){placements_.clear();tiles_.assign(stageWidth_*stageHeight_,0);tileObjects_.clear();tileObjects_.resize(tiles_.size());objects_.clear();nextPlacementId_=1;undoStack_.clear();redoStack_.clear();currentFile_.clear();stageName_="new_stage";cursorPosition_=GridToWorld(0,2);cursorRotation_={};const auto* item=FindItem(selectedItemId_);cursorScale_=(item&&!IsTileItem(item->id))?item->defaultScale:Vector3{1,1,1};UpdateCursorObject();ResetPlayer();status_="空のステージを作成しました。名前を入力して保存してください。";}
 
 // 処理概要: 更新済みの状態を使用して、担当する表示またはデバッグUIを描画する。
 // 注意事項: GPUリソースと描画パイプラインが初期化済みであることを前提とする。
 void StageEditor::DrawFilePanel(){
 #ifdef USE_IMGUI
-    if(!ImGui::CollapsingHeader("Stage Files",ImGuiTreeNodeFlags_DefaultOpen))return;
+    if(!ImGui::CollapsingHeader("ステージファイル",ImGuiTreeNodeFlags_DefaultOpen))return;
     int dimensions[2]={stageWidth_,stageHeight_};
-    if(ImGui::InputInt2("Stage Size (tiles)",dimensions)){
+    if(ImGui::InputInt2("サイズ（マス）",dimensions)){
         const int newWidth=std::clamp(dimensions[0],1,2000);
-        const int newHeight=std::clamp(dimensions[1],1,200);
+        const int newHeight=std::clamp(dimensions[1],kMinStageHeight,200);
         if(newWidth!=stageWidth_||newHeight!=stageHeight_){
             std::vector<int> resized(newWidth*newHeight,0);
             for(int y=0;y<(std::min)(stageHeight_,newHeight);++y)
@@ -5113,36 +5304,36 @@ void StageEditor::DrawFilePanel(){
             tiles_=std::move(resized);stageWidth_=newWidth;stageHeight_=newHeight;stageDepth_=1;RebuildObjects();
         }
     }
-    ImGui::TextDisabled("1 tile = 16 x 16 design pixels / %.1f world unit",kTileWorldSize);
-    if(ImGui::Button("NEW EMPTY STAGE",{-1,28}))NewStage();
+    ImGui::TextDisabled("1マス＝16 × 16ピクセル／%.1fワールド単位",kTileWorldSize);
+    if(ImGui::Button("空のステージを作成",{-1,28}))NewStage();
     char name[96]{};std::copy_n(stageName_.c_str(),(std::min)(stageName_.size(),sizeof(name)-1),name);
-    if(ImGui::InputText("Stage Display Name",name,sizeof(name)))stageName_=name;
-    ImGui::TextDisabled("File: %s.json",SanitizeFileName(stageName_).c_str());
-    if(ImGui::Button("SAVE AS NEW FILE",{-1,34}))SaveAsNewStage();
+    if(ImGui::InputText("表示名",name,sizeof(name)))stageName_=name;
+    ImGui::TextDisabled("ファイル名：%s.json",SanitizeFileName(stageName_).c_str());
+    if(ImGui::Button("新しいファイルに保存",{-1,34}))SaveAsNewStage();
 
     // currentFile_には、最後にロードまたは保存したステージのファイルパスが入る。
     // 新規ステージ作成直後など、対象ファイルがまだ決まっていない状態では
     // 間違ったファイルを上書きしないようにボタンを操作不能にする。
     if(currentFile_.empty()){
         ImGui::BeginDisabled();
-        ImGui::Button("OVERWRITE LOADED FILE",{-1,34});
+        ImGui::Button("読み込み中のファイルに上書き",{-1,34});
         ImGui::EndDisabled();
-        ImGui::TextDisabled("Load or save a stage before overwriting.");
+        ImGui::TextDisabled("上書きするには先に読み込みか保存をしてください。");
     }else{
         // 実際に上書きされるファイル名を表示し、ユーザーが保存先を確認できるようにする。
         const std::string loadedFileName=std::filesystem::path(currentFile_).filename().string();
-        ImGui::TextDisabled("Loaded file: %s",loadedFileName.c_str());
+        ImGui::TextDisabled("読み込み中：%s",loadedFileName.c_str());
 
         // ボタンを押しただけでは上書きせず、確認用のモーダルを開く。
         // これにより、操作ミスによるステージデータの消失を防ぐ。
-        if(ImGui::Button("OVERWRITE LOADED FILE",{-1,34})){
-            ImGui::OpenPopup("Confirm Stage Overwrite");
+        if(ImGui::Button("読み込み中のファイルに上書き",{-1,34})){
+            ImGui::OpenPopup("ステージ上書きの確認");
         }
     }
 
     // 上書きは元の内容を置き換える操作なので、実行前に必ず確認を取る。
-    if(ImGui::BeginPopupModal("Confirm Stage Overwrite",nullptr,ImGuiWindowFlags_AlwaysAutoResize)){
-        ImGui::TextUnformatted("Overwrite this stage file with the current edits?");
+    if(ImGui::BeginPopupModal("ステージ上書きの確認",nullptr,ImGuiWindowFlags_AlwaysAutoResize)){
+        ImGui::TextUnformatted("現在の編集内容でこのファイルを上書きしますか？");
 
         // ポップアップを表示している間に保存対象が失われた場合も考慮し、
         // currentFile_が空なら安全な代替文字列を表示する。
@@ -5152,51 +5343,51 @@ void StageEditor::DrawFilePanel(){
         ImGui::Text("%s",overwriteFileName.c_str());
         ImGui::Spacing();
 
-        if(ImGui::Button("OVERWRITE",{150,32})){
+        if(ImGui::Button("上書き",{150,32})){
             // 確認後にだけ、現在ロードしているファイルへ保存する。
             SaveCurrentStage();
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        if(ImGui::Button("Cancel",{100,32})){
+        if(ImGui::Button("キャンセル",{100,32})){
             // キャンセル時はファイルへ一切書き込まず、確認画面だけを閉じる。
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();
     }
 
-    if(ImGui::Button("Refresh list"))RefreshStageFiles();
-    std::string preview=selectedStageFile_>=0&&selectedStageFile_<static_cast<int>(stageFiles_.size())?std::filesystem::path(stageFiles_[selectedStageFile_]).filename().string():"Select stage...";
-    if(ImGui::BeginCombo("Load",preview.c_str())){for(int i=0;i<static_cast<int>(stageFiles_.size());++i){std::string f=std::filesystem::path(stageFiles_[i]).filename().string();if(ImGui::Selectable(f.c_str(),selectedStageFile_==i))selectedStageFile_=i;}ImGui::EndCombo();}
-    if(selectedStageFile_>=0&&selectedStageFile_<static_cast<int>(stageFiles_.size())&&ImGui::Button("LOAD SELECTED",{-1,28}))LoadStage(stageFiles_[selectedStageFile_]);
+    if(ImGui::Button("一覧を更新"))RefreshStageFiles();
+    std::string preview=selectedStageFile_>=0&&selectedStageFile_<static_cast<int>(stageFiles_.size())?std::filesystem::path(stageFiles_[selectedStageFile_]).filename().string():"ステージを選択…";
+    if(ImGui::BeginCombo("読み込み",preview.c_str())){for(int i=0;i<static_cast<int>(stageFiles_.size());++i){std::string f=std::filesystem::path(stageFiles_[i]).filename().string();if(ImGui::Selectable(f.c_str(),selectedStageFile_==i))selectedStageFile_=i;}ImGui::EndCombo();}
+    if(selectedStageFile_>=0&&selectedStageFile_<static_cast<int>(stageFiles_.size())&&ImGui::Button("選択したステージを読み込む",{-1,28}))LoadStage(stageFiles_[selectedStageFile_]);
 
     const bool hasSelectedStage =
         selectedStageFile_ >= 0 && selectedStageFile_ < static_cast<int>(stageFiles_.size());
     if(!hasSelectedStage) ImGui::BeginDisabled();
-    if(ImGui::Button("DELETE SELECTED STAGE",{-1,28})){
+    if(ImGui::Button("選択したステージを削除",{-1,28})){
         // 一覧の選択が後から変わっても別ファイルを消さないよう、
         // 確認画面を開く時点で削除対象のパスを固定する。
         pendingDeleteFile_=stageFiles_[selectedStageFile_];
-        ImGui::OpenPopup("Confirm Stage Delete");
+        ImGui::OpenPopup("ステージ削除の確認");
     }
     if(!hasSelectedStage) ImGui::EndDisabled();
 
     // ステージ削除は元に戻せないため、ファイル名を表示して必ず確認を取る。
-    if(ImGui::BeginPopupModal("Confirm Stage Delete",nullptr,ImGuiWindowFlags_AlwaysAutoResize)){
-        ImGui::TextUnformatted("Permanently delete this stage JSON?");
+    if(ImGui::BeginPopupModal("ステージ削除の確認",nullptr,ImGuiWindowFlags_AlwaysAutoResize)){
+        ImGui::TextUnformatted("このステージファイルを完全に削除しますか？");
         const std::string deleteFileName=pendingDeleteFile_.empty()
             ? "(no file)"
             : std::filesystem::path(pendingDeleteFile_).filename().string();
         ImGui::TextColored({1.0f,0.35f,0.25f,1.0f},"%s",deleteFileName.c_str());
         ImGui::Spacing();
 
-        if(ImGui::Button("DELETE",{150,32})){
+        if(ImGui::Button("削除",{150,32})){
             DeleteStageFile(pendingDeleteFile_);
             pendingDeleteFile_.clear();
             ImGui::CloseCurrentPopup();
         }
         ImGui::SameLine();
-        if(ImGui::Button("Cancel",{100,32})){
+        if(ImGui::Button("キャンセル",{100,32})){
             pendingDeleteFile_.clear();
             ImGui::CloseCurrentPopup();
         }
@@ -5228,22 +5419,22 @@ float StageEditor::GetIntroCameraGoalX() const {
 // 注意事項: GPUリソースと描画パイプラインが初期化済みであることを前提とする。
 void StageEditor::DrawPlaylistManager(){
 #ifdef USE_IMGUI
-    if(!ImGui::CollapsingHeader("Playlist Manager",ImGuiTreeNodeFlags_DefaultOpen))return;
+    if(!ImGui::CollapsingHeader("プレイ順の管理",ImGuiTreeNodeFlags_DefaultOpen))return;
     ImGui::TextDisabled("Resources/Stages/sequence.txt");
-    ImGui::TextUnformatted("Available Stages");
+    ImGui::TextUnformatted("追加できるステージ");
     ImGui::BeginChild("AvailableStages",{0,110},true);
     for(int i=0;i<static_cast<int>(availableFiles_.size());++i)if(ImGui::Selectable(availableFiles_[i].c_str(),selectedAvailableIndex_==i))selectedAvailableIndex_=i;
     ImGui::EndChild();
-    if(ImGui::Button("Add to Playlist",{-1,28})&&selectedAvailableIndex_>=0&&selectedAvailableIndex_<static_cast<int>(availableFiles_.size())){campaignFiles_.push_back(availableFiles_[selectedAvailableIndex_]);availableFiles_.erase(availableFiles_.begin()+selectedAvailableIndex_);selectedAvailableIndex_=-1;}
+    if(ImGui::Button("プレイ順に追加",{-1,28})&&selectedAvailableIndex_>=0&&selectedAvailableIndex_<static_cast<int>(availableFiles_.size())){campaignFiles_.push_back(availableFiles_[selectedAvailableIndex_]);availableFiles_.erase(availableFiles_.begin()+selectedAvailableIndex_);selectedAvailableIndex_=-1;}
     ImGui::Spacing();
-    ImGui::TextUnformatted("Campaign Stages (Playlist)");
+    ImGui::TextUnformatted("登録済みのプレイ順");
     ImGui::BeginChild("CampaignStages",{0,140},true);
-    for(int i=0;i<static_cast<int>(campaignFiles_.size());++i){std::string label="Stage "+std::to_string(i+1)+": "+campaignFiles_[i];if(ImGui::Selectable(label.c_str(),selectedCampaignIndex_==i))selectedCampaignIndex_=i;}
+    for(int i=0;i<static_cast<int>(campaignFiles_.size());++i){std::string label="ステージ "+std::to_string(i+1)+": "+campaignFiles_[i];if(ImGui::Selectable(label.c_str(),selectedCampaignIndex_==i))selectedCampaignIndex_=i;}
     ImGui::EndChild();
-    if(ImGui::Button("Remove")&&selectedCampaignIndex_>=0&&selectedCampaignIndex_<static_cast<int>(campaignFiles_.size())){availableFiles_.push_back(campaignFiles_[selectedCampaignIndex_]);campaignFiles_.erase(campaignFiles_.begin()+selectedCampaignIndex_);selectedCampaignIndex_=-1;}
-    ImGui::SameLine();if(ImGui::Button("Up")&&selectedCampaignIndex_>0){std::swap(campaignFiles_[selectedCampaignIndex_],campaignFiles_[selectedCampaignIndex_-1]);--selectedCampaignIndex_;}
-    ImGui::SameLine();if(ImGui::Button("Down")&&selectedCampaignIndex_>=0&&selectedCampaignIndex_+1<static_cast<int>(campaignFiles_.size())){std::swap(campaignFiles_[selectedCampaignIndex_],campaignFiles_[selectedCampaignIndex_+1]);++selectedCampaignIndex_;}
-    ImGui::Separator();if(ImGui::Button("Save Playlist"))SavePlaylist();ImGui::SameLine();if(ImGui::Button("Reload"))LoadPlaylist();
+    if(ImGui::Button("一覧から外す")&&selectedCampaignIndex_>=0&&selectedCampaignIndex_<static_cast<int>(campaignFiles_.size())){availableFiles_.push_back(campaignFiles_[selectedCampaignIndex_]);campaignFiles_.erase(campaignFiles_.begin()+selectedCampaignIndex_);selectedCampaignIndex_=-1;}
+    ImGui::SameLine();if(ImGui::Button("上へ")&&selectedCampaignIndex_>0){std::swap(campaignFiles_[selectedCampaignIndex_],campaignFiles_[selectedCampaignIndex_-1]);--selectedCampaignIndex_;}
+    ImGui::SameLine();if(ImGui::Button("下へ")&&selectedCampaignIndex_>=0&&selectedCampaignIndex_+1<static_cast<int>(campaignFiles_.size())){std::swap(campaignFiles_[selectedCampaignIndex_],campaignFiles_[selectedCampaignIndex_+1]);++selectedCampaignIndex_;}
+    ImGui::Separator();if(ImGui::Button("プレイ順を保存"))SavePlaylist();ImGui::SameLine();if(ImGui::Button("再読み込み"))LoadPlaylist();
 #endif
 }
 
@@ -5256,7 +5447,7 @@ bool StageEditor::SaveAsNewStage(){
 #ifdef USE_IMGUI
     // 新規保存では、既存ファイルと名前が重ならないパスを作成する。
     // JSONの生成と書き込み自体は、上書き保存と同じ共通関数へ任せる。
-    return SaveStageToPath(MakeUniqueStagePath(),"Saved new stage: ");
+    return SaveStageToPath(MakeUniqueStagePath(),"新規保存しました：");
 #else
     return false;
 #endif
@@ -5269,7 +5460,7 @@ bool StageEditor::SaveCurrentStage(){
     // ロード済みのファイルがない場合、上書き先を判断できないため保存しない。
     // UI側でもボタンを無効化しているが、関数側でも検査することで安全性を高める。
     if(currentFile_.empty()){
-        status_="Overwrite failed: no stage file is loaded";
+        status_="上書きできません：ステージが読み込まれていません";
         return false;
     }
 
@@ -5278,13 +5469,13 @@ bool StageEditor::SaveCurrentStage(){
     // ステージデータ以外のファイルを誤って上書きしないよう、
     // 拡張子が.jsonであり、実際に存在するファイルであることを確認する。
     if(currentPath.extension()!=".json"||!std::filesystem::is_regular_file(currentPath)){
-        status_="Overwrite failed: loaded stage file was not found";
+        status_="上書きできません：元のファイルが見つかりません";
         return false;
     }
 
     // LoadStage()で記録したcurrentFile_をそのまま保存先として使用する。
     // これにより「ロード → 編集 → 同じファイルへ保存」という流れになる。
-    return SaveStageToPath(currentPath.generic_string(),"Overwrote stage: ");
+    return SaveStageToPath(currentPath.generic_string(),"上書き保存しました：");
 #else
     return false;
 #endif
@@ -5301,7 +5492,7 @@ bool StageEditor::SaveStageToPath(const std::string& path,const std::string& suc
     std::error_code directoryError;
     fs::create_directories(fs::path(path).parent_path(),directoryError);
     if(directoryError){
-        status_="Save failed: could not create stage directory";
+        status_="保存できません：ステージフォルダーを作成できませんでした";
         return false;
     }
 
@@ -5325,7 +5516,7 @@ bool StageEditor::SaveStageToPath(const std::string& path,const std::string& suc
     // 新規ファイルの場合は、通常どおり新しいファイルが作成される。
     std::ofstream out(path,std::ios::trunc);
     if(!out){
-        status_="Save failed: could not open "+path;
+        status_="保存先を開けませんでした："+path;
         return false;
     }
 
@@ -5335,7 +5526,7 @@ bool StageEditor::SaveStageToPath(const std::string& path,const std::string& suc
 
     // ディスク容量不足などで書き込み途中に失敗した場合を検知する。
     if(!out){
-        status_="Save failed while writing: "+path;
+        status_="書き込みに失敗しました："+path;
         return false;
     }
 
@@ -5357,18 +5548,26 @@ bool StageEditor::SaveStageToPath(const std::string& path,const std::string& suc
 // 注意事項: 読込失敗時に既存の有効な状態を不必要に破壊しない。
 bool StageEditor::LoadStage(const std::string& path){
     try{std::ifstream in(path);if(!in)throw std::runtime_error("file not found");nlohmann::json root;in>>root;std::vector<Placement> loaded;uint32_t maxId=0;
-        auto size=root.value("size",std::vector<int>{200,15});if(size.size()>=2){stageWidth_=std::clamp(size[0],1,2000);stageHeight_=std::clamp(size[1],1,200);stageDepth_=1;}
+        // 旧ファイルの座標原点と行順を維持し、足りないマスだけ上へ追加する。
+        auto size=root.value("size",std::vector<int>{200,kMinStageHeight});if(size.size()>=2){stageWidth_=std::clamp(size[0],1,2000);stageHeight_=std::clamp(size[1],kMinStageHeight,200);stageDepth_=1;}
         tiles_.assign(stageWidth_*stageHeight_,0);
         if(root.contains("tiles")&&root["tiles"].is_array()){
             const auto& rows=root["tiles"];
             for(int y=0;y<(std::min)(stageHeight_,static_cast<int>(rows.size()));++y){if(!rows[y].is_array())continue;for(int x=0;x<(std::min)(stageWidth_,static_cast<int>(rows[y].size()));++x){const int itemId=rows[y][x].get<int>();if(IsTileItem(itemId))tiles_[y*stageWidth_+x]=itemId;}}
         }
         const auto objectJson=root.contains("objects")?root["objects"]:root.value("placements",nlohmann::json::array());
-        for(const auto& j:objectJson){Placement p;p.id=j.value("id",0u);p.itemId=j.value("item_id",0);p.variant=j.value("variant",0);auto pos=j.value("position",std::vector<float>{0,0,0});auto rot=j.value("rotation",std::vector<float>{0,0,0});auto scale=j.value("scale",std::vector<float>{1,1,1});auto move=j.value("move_offset",std::vector<float>{0,3,0});if(pos.size()!=3||rot.size()!=3||scale.size()!=3||move.size()!=3)continue;p.position={pos[0],pos[1],pos[2]};p.rotation={rot[0],rot[1],rot[2]};p.scale={scale[0],scale[1],scale[2]};p.moveOffset={move[0],move[1],move[2]};if(!FindItem(p.itemId))continue;
+        for(const auto& j:objectJson){Placement p;p.id=j.value("id",0u);p.itemId=j.value("item_id",0);p.variant=j.value("variant",0);auto pos=j.value("position",std::vector<float>{0,0,0});auto rot=j.value("rotation",std::vector<float>{0,0,0});auto scale=j.value("scale",std::vector<float>{1,1,1});auto move=j.value("move_offset",std::vector<float>{0,3,0});if(pos.size()!=3||rot.size()!=3||scale.size()!=3||move.size()!=3)continue;p.position={pos[0],pos[1],pos[2]};p.rotation={rot[0],rot[1],rot[2]};p.scale={scale[0],scale[1],scale[2]};p.moveOffset={move[0],move[1],move[2]};
+            // 旧チェックポイントは座標と配置IDを維持し、セーブ旗へ移行する。
+            if (p.itemId == 26) {
+                p.itemId = 31;
+                p.scale = FindItem(31)->defaultScale;
+                p.rotation = {};
+            }
+            if (!FindItem(p.itemId)) continue;
             if(!root.contains("tiles")&&IsTileItem(p.itemId)){const int x=std::clamp(static_cast<int>(std::floor(p.position.x/kTileWorldSize)),0,stageWidth_-1);const int y=std::clamp(static_cast<int>(std::floor(p.position.y/kTileWorldSize)),0,stageHeight_-1);tiles_[y*stageWidth_+x]=p.itemId;}
             else{loaded.push_back(p);maxId=(std::max)(maxId,p.id);}}
-        placements_=std::move(loaded);nextPlacementId_=maxId+1;currentFile_=path;stageName_=root.value("name",std::filesystem::path(path).stem().string());undoStack_.clear();redoStack_.clear();RebuildObjects();ResetPlayer();status_="Loaded 3D stage: "+path;return true;
-    }catch(const std::exception& e){status_=std::string("Load failed: ")+e.what();return false;}
+        placements_=std::move(loaded);nextPlacementId_=maxId+1;currentFile_=path;stageName_=root.value("name",std::filesystem::path(path).stem().string());undoStack_.clear();redoStack_.clear();RebuildObjects();ResetPlayer();status_="読み込みました："+path;return true;
+    }catch(const std::exception& e){status_=std::string("読み込みに失敗しました：")+e.what();return false;}
 }
 
 // 処理概要: Resources/Stages内にある指定ステージJSONを削除する。
@@ -5382,22 +5581,22 @@ bool StageEditor::DeleteStageFile(const std::string& path){
     // Resources/Stages直下のJSONだけが削除できることを確認する。
     const fs::path stageDirectory=fs::weakly_canonical("Resources/Stages",error);
     if(error){
-        status_="Delete failed: stage directory was not found";
+        status_="削除できません：ステージフォルダーが見つかりません";
         return false;
     }
     const fs::path target=fs::weakly_canonical(path,error);
     if(error||target.parent_path()!=stageDirectory||target.extension()!=".json"){
-        status_="Delete failed: invalid stage file";
+        status_="削除できません：ステージファイルが無効です";
         return false;
     }
     if(!fs::is_regular_file(target,error)||error){
-        status_="Delete failed: stage file was not found";
+        status_="削除できません：ステージファイルが見つかりません";
         return false;
     }
 
     const std::string deletedName=target.filename().string();
     if(!fs::remove(target,error)||error){
-        status_="Delete failed: could not remove "+deletedName;
+        status_="削除できませんでした："+deletedName;
         return false;
     }
 
@@ -5417,7 +5616,7 @@ bool StageEditor::DeleteStageFile(const std::string& path){
 
     RefreshStageFiles();
     LoadPlaylist();
-    status_="Deleted stage: "+deletedName;
+    status_="削除しました："+deletedName;
     return true;
 #else
     (void)path;
@@ -5434,4 +5633,4 @@ void StageEditor::LoadPlaylist(){
     for(const auto& path:stageFiles_){const std::string name=std::filesystem::path(path).filename().string();if(std::find(campaignFiles_.begin(),campaignFiles_.end(),name)==campaignFiles_.end())availableFiles_.push_back(name);}
     selectedCampaignIndex_=selectedAvailableIndex_=-1;
 }
-void StageEditor::SavePlaylist(){std::filesystem::create_directories("Resources/Stages");std::ofstream out("Resources/Stages/sequence.txt");for(const auto& file:campaignFiles_)out<<file<<'\n';status_="Playlist saved";}
+void StageEditor::SavePlaylist(){std::filesystem::create_directories("Resources/Stages");std::ofstream out("Resources/Stages/sequence.txt");for(const auto& file:campaignFiles_)out<<file<<'\n';status_="プレイ順を保存しました";}
