@@ -12,6 +12,8 @@
 // Fov / AspectRatio / Near / Far から ProjectionMatrix を作る。
 class Camera {
 public:
+    static constexpr float kDefaultFarClip = 100.0f;
+
     Camera();
 
     // Transform や Projection 設定から各種 Matrix を更新する。

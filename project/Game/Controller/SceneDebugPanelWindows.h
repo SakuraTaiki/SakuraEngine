@@ -351,7 +351,7 @@ void SceneDebugPanel::DrawMainMenuBar(
             changed |= ImGui::MenuItem("Hierarchy", nullptr, &showHierarchyWindow_);
             changed |= ImGui::MenuItem("Inspector", nullptr, &showInspectorWindow_);
             changed |= ImGui::MenuItem("Game View", "F11", &showGameViewWindow_);
-            changed |= ImGui::MenuItem("3D Stage Editor", nullptr, &showStageEditorWindow_);
+            changed |= ImGui::MenuItem("3Dステージエディタ", nullptr, &showStageEditorWindow_);
             changed |= ImGui::MenuItem("Project", "Ctrl+P", &showProjectWindow_);
             changed |= ImGui::MenuItem("Console", "Ctrl+`", &showConsoleWindow_);
             changed |= ImGui::MenuItem("Debug Tools", nullptr, &showDebugToolsWindow_);
@@ -653,7 +653,7 @@ void SceneDebugPanel::DrawInspectorWindow(
 
         if (context && context->GetCamera()) {
             ImGui::TextDisabled("Camera debug controller is active.");
-            ImGui::TextDisabled("Right drag : Orbit");
+            ImGui::TextDisabled("Alt + left drag : Orbit");
             ImGui::TextDisabled("Wheel      : Zoom");
         }
         break;

@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <optional>
 
 #include "MyMath.h"
 #include "GameplayTuning.h"
@@ -18,11 +19,13 @@ struct EnemyUpdateContext {
     Vector3 playerPosition{};
     EnemyTuning tuning{};
     std::function<bool(const Vector3&, float, float)> isBlocked;
-    std::function<bool(int, int)> isSolidTile;
+    // 足場がなければ空。返す高さは敵の中心座標。
+    std::function<std::optional<float>(float, float, float)> findStandingHeight;
 };
 
 struct EnemyUpdateResult {
     Vector3 position{};
+    bool fellOutOfStage = false;
     bool alertStarted = false;
     bool hasColorOverride = false;
     Vector4 color{1.0f, 1.0f, 1.0f, 1.0f};

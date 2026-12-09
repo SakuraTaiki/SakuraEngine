@@ -14,12 +14,14 @@ class CameraDebugController {
 public:
     // allowMouseOperationがfalseの間は、カメラの回転・移動・ズーム入力を受け付けない。
     // ただし補間中のズームとカメラ座標の反映は継続し、表示が不自然に停止しないようにする。
-    void Update(Camera* camera, Input* input, bool allowMouseOperation = true);
+    void Update(Camera* camera, Input* input, bool allowMouseOperation = true,
+        bool stagePlacement = false, bool allowPlacementKeyboard = false);
 
 private:
     void InitializeFromCamera(Camera* camera);
 
     void CalculateCameraAxes(
+        const Vector3& rotate,
         Vector3& right,
         Vector3& up,
         Vector3& forward

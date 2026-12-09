@@ -43,27 +43,60 @@ public:
     EnemyUpdateResult Update(const EnemyUpdateContext& context) override {
         EnemyUpdateResult result{};
         result.position = context.currentPosition;
-        const float speed = context.tuning.walkerSpeed;
+        const float stepHeight = context.tileWorldSize * 0.65f;
         const float direction = GetDirection();
-        Vector3 candidate = result.position;
-        candidate.x += direction * speed * context.deltaTime;
-        const int aheadX = static_cast<int>(std::floor(
-            (candidate.x + direction * (context.halfExtents.x + 0.04f)) /
-            context.tileWorldSize));
-        const int groundY = static_cast<int>(std::floor(
-            (candidate.y - (std::max)(context.halfExtents.y,
-                context.tileWorldSize * 0.5f) - 0.06f) / context.tileWorldSize));
-        const bool wallAhead = context.isBlocked(candidate,
-            context.halfExtents.x, context.halfExtents.y);
-        const bool ledgeAhead = !context.isSolidTile(aheadX, groundY);
-        if (wallAhead || ledgeAhead) {
+        const float centerY = result.position.y;
+        const auto support = context.findStandingHeight(
+            result.position.x, centerY - stepHeight, centerY + 0.06f);
+        if (!support) {
+            // 乗っていた床が消えたら、見えない足場に立ち続けない。
+            fallSpeed_ += 18.0f * context.deltaTime;
+            const float nextY = (std::max)(-8.0f, centerY - fallSpeed_ * context.deltaTime);
+            const auto landing = context.findStandingHeight(result.position.x, nextY, centerY);
+            result.position.y = landing.value_or(nextY);
+            result.fellOutOfStage = !landing && nextY <= -8.0f;
+            if (landing || result.fellOutOfStage) fallSpeed_ = 0.0f;
+            return result;
+        }
+
+        fallSpeed_ = 0.0f;
+        result.position.y = *support;
+        const auto tryStep = [&](float travelDirection) -> std::optional<Vector3> {
+            Vector3 candidate = result.position;
+            candidate.x += travelDirection * context.tuning.walkerSpeed * context.deltaTime;
+            const float aheadX = candidate.x + travelDirection * (context.halfExtents.x + 0.04f);
+            const auto ahead = context.findStandingHeight(
+                aheadX, *support - stepHeight, *support + stepHeight);
+            if (!ahead) return std::nullopt;
+            const auto underCenter = context.findStandingHeight(
+                candidate.x, *support - stepHeight, *support + stepHeight);
+            candidate.y = underCenter.value_or(*ahead);
+            // 通常床と薄い床をまたいでいる間は、高い方に体を合わせる。
+            const float footHalfWidth = (std::max)(0.0f, context.halfExtents.x - 0.01f);
+            for (float footX : {candidate.x - footHalfWidth, candidate.x + footHalfWidth}) {
+                if (const auto edge = context.findStandingHeight(
+                        footX, *support - stepHeight, *support + stepHeight)) {
+                    candidate.y = (std::max)(candidate.y, *edge);
+                }
+            }
+            if (context.isBlocked(candidate, context.halfExtents.x, context.halfExtents.y)) {
+                return std::nullopt;
+            }
+            return candidate;
+        };
+        if (const auto next = tryStep(direction)) {
+            result.position = *next;
+        } else if (const auto reverse = tryStep(-direction)) {
+            // 両側とも進めないときは向きを保持し、毎フレーム反転しない。
             SetDirection(-direction);
-        } else {
-            result.position = candidate;
+            result.position = *reverse;
         }
         UpdateFacing(context.deltaTime, 0.20f);
         return result;
     }
+
+private:
+    float fallSpeed_ = 0.0f;
 };
 
 class FlyerBehavior final : public DirectionalEnemyBehavior {

@@ -17,6 +17,8 @@ namespace {
 
     constexpr float kPitchLimit =
         kPi * 0.5f - 0.01f;
+
+    constexpr Vector3 kPlacementRotation{-2.6f * kPi / 180.0f, 0.0f, 0.0f};
 }
 
 
@@ -38,6 +40,7 @@ void CameraDebugController::InitializeFromCamera(
     Vector3 forward;
 
     CalculateCameraAxes(
+        {pitch_, yaw_, 0.0f},
         right,
         up,
         forward
@@ -59,6 +62,7 @@ void CameraDebugController::InitializeFromCamera(
 }
 
 void CameraDebugController::CalculateCameraAxes(
+    const Vector3& rotate,
     Vector3& right,
     Vector3& up,
     Vector3& forward
@@ -67,12 +71,6 @@ void CameraDebugController::CalculateCameraAxes(
         1.0f,
         1.0f,
         1.0f
-    };
-
-    const Vector3 rotate = {
-        pitch_,
-        yaw_,
-        0.0f
     };
 
     const Vector3 translate = {
@@ -115,7 +113,9 @@ void CameraDebugController::CalculateCameraAxes(
 void CameraDebugController::Update(
     Camera* camera,
     Input* input,
-    bool allowMouseOperation
+    bool allowMouseOperation,
+    bool stagePlacement,
+    bool allowPlacementKeyboard
 ) {
     if (!camera || !input) {
         return;
@@ -138,10 +138,10 @@ void CameraDebugController::Update(
         (input->PushKey(DIK_LALT) || input->PushKey(DIK_RALT)) &&
         input->PushMouseButton(0);
 
-    const bool orbitWithRight =
-        input->PushMouseButton(1);
+    const bool orbitWithRight = input->PushMouseButton(1);
 
-    if (allowMouseOperation && (orbitWithLeft || orbitWithRight)) {
+    // 配置エディタの視点は固定し、他のデバッグ画面だけで回転を許可する。
+    if (!stagePlacement && allowMouseOperation && (orbitWithLeft || orbitWithRight)) {
         yaw_ +=
             mouseDeltaX *
             rotateSensitivity_;
@@ -150,22 +150,35 @@ void CameraDebugController::Update(
             mouseDeltaY *
             rotateSensitivity_;
 
-        pitch_ = std::clamp(
-            pitch_,
-            -kPitchLimit,
-            kPitchLimit
-        );
     }
+    pitch_ = std::clamp(pitch_, -kPitchLimit, kPitchLimit);
+    const Vector3 rotation = stagePlacement ? kPlacementRotation : Vector3{pitch_, yaw_, 0.0f};
 
     Vector3 right;
     Vector3 up;
     Vector3 forward;
 
     CalculateCameraAxes(
+        rotation,
         right,
         up,
         forward
     );
+
+    if (stagePlacement && allowPlacementKeyboard) {
+        const float horizontal = static_cast<float>(input->PushKey(DIK_D)) -
+            static_cast<float>(input->PushKey(DIK_A));
+        const float vertical = static_cast<float>(input->PushKey(DIK_W)) -
+            static_cast<float>(input->PushKey(DIK_S));
+        const float zoomFactor = std::clamp(distance_ / 20.0f, 0.70f, 2.4f);
+        constexpr float horizontalSpeed = 34.0f;
+        constexpr float verticalSpeed = 18.0f;
+        const float dx = horizontal * horizontalSpeed * zoomFactor * deltaTime;
+        const float dy = vertical * verticalSpeed * zoomFactor * deltaTime;
+        focusPoint_ = {focusPoint_.x + right.x * dx + up.x * dy,
+            focusPoint_.y + right.y * dx + up.y * dy,
+            focusPoint_.z + right.z * dx + up.z * dy};
+    }
 
     // =========================================
     // Pan
@@ -182,7 +195,7 @@ void CameraDebugController::Update(
 
         const float horizontal =
             mouseDeltaX *
-            panSpeed;
+            panSpeed * (stagePlacement ? 1.6f : 1.0f);
 
         const float vertical =
             -mouseDeltaY *
@@ -263,9 +276,5 @@ void CameraDebugController::Update(
         cameraPosition
     );
 
-    camera->SetRotate({
-        pitch_,
-        yaw_,
-        0.0f
-        });
+    camera->SetRotate(rotation);
 }

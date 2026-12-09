@@ -43,11 +43,6 @@ void GameScene::Initialize(EngineContext* context) {
     InitializeSkyDome();
     InitializeSprite();
 
-    environment_.Initialize(
-        context_->GetDxCommon(),
-        context_->GetTextureManager()
-    );
-
     Object3dCommon* object3dCommon =
         context_->GetObject3dCommon();
 
@@ -138,7 +133,6 @@ void GameScene::Finalize() {
     sceneObjects_.Finalize();
 
     animationDebug_.Finalize();
-    environment_.Finalize();
     // ModelManagerを破棄する前に、モデルを参照している天球を解放する。
     skyDome_.reset();
     clearSkyDome_.reset();
@@ -255,10 +249,14 @@ void GameScene::Update() {
     UpdateTaskJsonHotReload();
     UpdateObjects();
     // Draw modes are exclusive tool contexts.  Animation mode must not
-    // update the stage placement cursor or consume the same WASD input.
+    // update the stage placement cursor or consume the placement camera input.
     stageEditor_.SetActive(drawMode_ == GameSceneDrawMode::NormalObj);
     stageEditor_.Update(input);
 
+    const bool stagePlacement = drawMode_ == GameSceneDrawMode::NormalObj &&
+        stageEditor_.IsEditingGameView();
+    // 配置エディタでは最大ズーム距離 (500) より奥まで描画する。
+    context_->GetCamera()->SetFarClip(stagePlacement ? 1000.0f : Camera::kDefaultFarClip);
     if (drawMode_ == GameSceneDrawMode::NormalObj && stageEditor_.IsGamePlayMode()) {
         UpdateSideScrollCamera();
     } else {
@@ -267,17 +265,22 @@ void GameScene::Update() {
         // StageEditor編集中は、ゲームビュー上にマウスがある時だけ
         // デバッグカメラへマウス入力を渡す。メニュー操作中の誤ズームを防ぐ。
         bool allowDebugCameraMouseOperation = true;
+        bool allowPlacementKeyboard = false;
 #ifdef USE_IMGUI
-        if (drawMode_ == GameSceneDrawMode::NormalObj &&
-            stageEditor_.IsEditingGameView()) {
+        if (stagePlacement) {
             allowDebugCameraMouseOperation = stageEditor_.IsGameViewHovered();
+            const ImGuiIO& io = ImGui::GetIO();
+            allowPlacementKeyboard = allowDebugCameraMouseOperation &&
+                !io.WantTextInput && !io.KeyCtrl && !io.KeyAlt;
         }
 #endif
 
         cameraDebug_.Update(
             context_->GetCamera(),
             input,
-            allowDebugCameraMouseOperation
+            allowDebugCameraMouseOperation,
+            stagePlacement,
+            allowPlacementKeyboard
         );
     }
 
@@ -303,11 +306,6 @@ void GameScene::Update() {
 
     const Matrix4x4& view = context_->GetCamera()->GetViewMatrix();
     const Matrix4x4& projection = context_->GetCamera()->GetProjectionMatrix();
-
-    environment_.Update(
-        view,
-        projection
-    );
 
     if (sprite_) {
         sprite_->Update();
@@ -694,11 +692,19 @@ void GameScene::Draw3D() {
 
     context_->GetObject3dCommon()->PreDraw();
 
-    // 天球を最初に描画し、その後のステージ・キャラクターで手前を上書きする。
+    const bool stagePlacement = drawMode_ == GameSceneDrawMode::NormalObj &&
+        stageEditor_.IsEditingGameView();
+    const bool drawPlacementSky = stagePlacement && skyDome_ != nullptr;
+    // 配置エディタの天球は背景色だけを描画する。天球 (半径80) より
+    // 遠いブロックも描けるよう、既存の深度書き込みなしPSOを使う。
     if (stageEditor_.IsClearPresentationActive() && clearSkyDome_) {
         clearSkyDome_->Draw();
     } else if (skyDome_) {
-        skyDome_->Draw();
+        if (drawPlacementSky) {
+            skyDome_->DrawParticle();
+        } else {
+            skyDome_->Draw();
+        }
     }
 
     // The stage editor owns the editing viewport.  Do not mix the legacy
@@ -717,8 +723,6 @@ void GameScene::Draw3D() {
     if (drawMode_ == GameSceneDrawMode::Animation) {
         animationDebug_.Draw();
     }
-
-    environment_.Draw();
 
     if (drawMode_ == GameSceneDrawMode::Effect && ring_) {
         ring_->Draw();
